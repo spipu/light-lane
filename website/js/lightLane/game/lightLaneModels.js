@@ -85,8 +85,9 @@ class LightLaneModels {
         }
         LightLaneModels._load(LightLaneModels.MAGNET_RING, LightLaneModels._magnetRing());
         for (const [name, rgb] of Object.entries(LightLaneModels.SHARD_COLORS)) {
-            LightLaneModels._load(LightLaneModels.SHARD + name, LightLaneModels._shard(color[rgb]));
+            LightLaneModels._load(LightLaneModels.SHARD + name, LightLaneModels._shard(color[rgb], LightLaneTuning.SHARD_SIZE));
         }
+        LightLaneModels._load(LightLaneModels.WAKE, LightLaneModels._shard(color.PLAYER, LightLaneTuning.RUNNER_WAKE_SIZE));
         LightLaneModels._load(LightLaneModels.FOG, LightLaneModels._fog());
         LightLaneModels._skyId = loader.textures().load(LightLaneModels.ASSETS + LightLaneTuning.SKY_URL);
         loader.animatedModels().loadByCode(LightLaneModels.RUNNER, LightLaneModels.ASSETS + 'models/runner.gltf');
@@ -592,9 +593,9 @@ class LightLaneModels {
         return b.data();
     }
 
-    // A tetrahedron of SHARD_SIZE, additive and glowing, its centre at the origin.
-    static _shard(rgb) {
-        const s      = (LightLaneTuning.SHARD_SIZE / 2);
+    // A tetrahedron of `size`, additive and glowing, its centre at the origin.
+    static _shard(rgb, size) {
+        const s      = (size / 2);
         const p      = [[s, s, s], [-s, -s, s], [-s, s, -s], [s, -s, -s]];
         const b      = new LightLaneObjectBuilder();
         for (const [i, j, k] of [[0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]]) {
@@ -1228,6 +1229,7 @@ LightLaneModels.HURDLE     = 'hurdle';
 LightLaneModels.GATE       = 'gate';
 LightLaneModels.COIN       = 'coin';
 LightLaneModels.SHARD      = 'shard';
+LightLaneModels.WAKE       = 'wake';
 LightLaneModels.BLOCKS     = Object.freeze(['B3', 'B6', 'B10', 'B16']);
 // A block's variants by the side of its crosses: [suffix, side].
 LightLaneModels.BLOCK_SIDES = Object.freeze([['L', -1], ['R', 1]]);

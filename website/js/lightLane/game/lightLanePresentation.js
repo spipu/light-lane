@@ -236,6 +236,7 @@ class LightLanePresentation {
         if (!frozen) {
             this._time += dt;
             this._animateRunner(dt);
+            this._leaveWake();
             this._camera.follow(dt, simulation.getX(), simulation.getY(), simulation.getZ(), simulation.getRunner().getLaneSide());
             this._effects.update(dt, this._engine);
             if (this._deathLight !== null) {
@@ -370,6 +371,22 @@ class LightLanePresentation {
         this._runner.place([simulation.getX(), simulation.getY(), simulation.getZ()], this._facing);
         this._events.length = 0;
         this._runner.update(dt, this._events);
+    }
+
+    // The runner's wake (art § 7): running fast or in jump boots, sparks from the foot at each footstep of its clips.
+    _leaveWake() {
+        const simulation = this._simulation;
+        const fast       = ((simulation.getSpeed() > LightLaneTuning.RUNNER_WAKE_SPEED) || simulation.getRunner().hasBoots());
+        if ((simulation.getState() !== LightLaneSimulation.RUNNING) || !fast) {
+            return;
+        }
+        for (const event of this._events) {
+            if (event.getName() !== LightLanePresentation.FOOTSTEP) {
+                continue;
+            }
+            const side = ((event.getData().foot === LightLanePresentation.LEFT_FOOT) ? 1 : -1);
+            this._effects.wake((simulation.getX() + (side * LightLaneTuning.RUNNER_WAKE_FEET)), simulation.getY(), simulation.getZ());
+        }
     }
 
     _chooseRunningClip(runner, speed, dt) {
@@ -1090,6 +1107,9 @@ LightLanePresentation.VIRTUAL_WIDTH   = 1920;
 LightLanePresentation.VIRTUAL_HEIGHT  = 1080;
 LightLanePresentation.HALF_TURN       = 180;
 LightLanePresentation.FULL_TURN       = 360;
+// The footstep event of the runner's clips, and its left foot (its data's `foot`).
+LightLanePresentation.FOOTSTEP        = 'footstep';
+LightLanePresentation.LEFT_FOOT       = 'left';
 LightLanePresentation.CLIP_IDLE       = 'idle';
 LightLanePresentation.CLIP_RUN        = 'run';
 LightLanePresentation.CLIP_JUMP       = 'jump';

@@ -590,6 +590,17 @@ LightLaneTuning.SHARD_GRAVITY       = 9;
 LightLaneTuning.SHARD_LIFE          = 0.9;
 LightLaneTuning.SHARD_SPIN          = 540;
 LightLaneTuning.SHARD_SIZE          = 0.12;
+// The runner's wake (art § 7): above RUNNER_WAKE_SPEED or in jump boots, at each footstep RUNNER_WAKE_SPARKS PLAYER
+// tetrahedra of RUNNER_WAKE_SIZE spring from the foot (RUNNER_WAKE_FEET from its middle): up at RUNNER_WAKE_RISE, back and
+// aside up to RUNNER_WAKE_SPREAD (m/s), falling, fading out over RUNNER_WAKE_LIFE; a pool of RUNNER_WAKE_POOL.
+LightLaneTuning.RUNNER_WAKE_SPEED  = 15;
+LightLaneTuning.RUNNER_WAKE_SPARKS = 3;
+LightLaneTuning.RUNNER_WAKE_SIZE   = 0.05;
+LightLaneTuning.RUNNER_WAKE_FEET   = 0.1;
+LightLaneTuning.RUNNER_WAKE_RISE   = Object.freeze([1.0, 2.2]);
+LightLaneTuning.RUNNER_WAKE_SPREAD = 1.5;
+LightLaneTuning.RUNNER_WAKE_LIFE   = 0.3;
+LightLaneTuning.RUNNER_WAKE_POOL   = 16;
 LightLaneTuning.FLASH_TIME          = 0.3;
 LightLaneTuning.FRAGILE_BLINK_HZ    = 4;
 
