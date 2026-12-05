@@ -1,9 +1,6 @@
 /**
- * The coins kept across every run on this device (user decision: they will buy bonuses later), in the `wallet` store of
- * the lightlane database ({id, key: 'coins', value}) and mirrored in memory (read without waiting: the menus' corner).
- * Every run pays in what its coin counter shows, doubled coins included, whatever its end (gameplay § 12). Writes are
- * chained: one at a time, each the total of the ones before. Without storage (a private window), the coins of the
- * session are kept in memory only.
+ * The coins kept across every run (gameplay § 12): the `wallet` store's record {id, key: 'coins', value}, mirrored in
+ * memory for the menus. Writes chained, each the new total; without storage, kept for the session only.
  */
 class LightLaneWallet {
     constructor() {
@@ -49,8 +46,8 @@ class LightLaneWallet {
         if (coins <= 0) {
             return this._writing;
         }
-        this._coins  += coins;
-        const total   = this._coins;
+        this._coins += coins;
+        const total = this._coins;
         this._writing = this._writing.then(() => this._write(total));
 
         return this._writing;

@@ -278,13 +278,11 @@ class LightLaneSimulation {
     }
 
     /**
-     * The run saved (plan step 12c, Continue): a plain object, its format first; written on a pause (it allocates),
-     * read back by loadState() in this version or a later one of the same format. The orders not yet taken and the
-     * events are not kept.
+     * The run saved (Continue), its format first; allocates (made on a pause). Pending orders and events are not kept.
      *
      * @returns {object}
      */
-    saveState() {
+    writeState() {
         const state      = LightLaneSaveFields.write(this, LightLaneSimulation.SAVED, {format: LightLaneSimulation.SAVE_FORMAT});
         state.previous   = Object.assign({}, this._previous);
         state.bonusLeft  = Object.assign({}, this._bonusLeft);
@@ -298,11 +296,11 @@ class LightLaneSimulation {
     }
 
     /**
-     * @param {object} state - as saveState() wrote it
+     * @param {object} state - as writeState() wrote it
      * @returns {boolean} false when it cannot be read (another format, a pattern unknown to this version): this
      *          simulation is then left as it was
      */
-    loadState(state) {
+    readState(state) {
         if ((state === null) || (typeof state !== 'object') || (state.format !== LightLaneSimulation.SAVE_FORMAT)) {
             return false;
         }
@@ -421,7 +419,8 @@ class LightLaneSimulation {
         this._generator.update(this._z);
         this._moveEnemies(runner.getSpeedFactor());
         this._stumbled = false;
-        const high     = (runner.isFlying() && (runner.getY() > LightLaneTuning.FLIGHT_SAFE));
+
+        const high = (runner.isFlying() && (runner.getY() > LightLaneTuning.FLIGHT_SAFE));
         if (this._checkGaps() || (!high && (this._checkObstacles() || this._checkEnemies() || this._checkTrails())) || this._checkShots(dt, high)) {
             return;
         }
@@ -887,9 +886,30 @@ LightLaneSimulation.GALLERY_BIKE       = 'bike';
 LightLaneSimulation.GALLERY_BIKE_TRAIL = 'bikeTrail';
 LightLaneSimulation.GALLERY_SENTINEL = 'sentinel';
 LightLaneSimulation.GALLERY_RUNNER   = 'runner';
-// The saved run (plan step 12c): its format, raised only when what is saved changes (a save of another format is dropped
+// The saved run: its format, raised only when what is saved changes (a save of another format is dropped
 // without a word); its plain fields (LightLaneSaveFields), those copyFrom copies, its objects apart.
 LightLaneSimulation.SAVE_FORMAT = 1;
-LightLaneSimulation.SAVED       = Object.freeze(['state', 'newRun', 'accumulator', 'countdown', 'runTime', 'z', 'distance', 'tier', 'speed',
-    'rampFrom', 'rampTime', 'death', 'dyingTime', 'fallSpeed', 'fallForward', 'shield', 'fixedSpeed', 'shieldDeaths', 'stumbled', 'passed',
-    'sentinelSeen', 'invulnerable']);
+LightLaneSimulation.SAVED = Object.freeze([
+    'state',
+    'newRun',
+    'accumulator',
+    'countdown',
+    'runTime',
+    'z',
+    'distance',
+    'tier',
+    'speed',
+    'rampFrom',
+    'rampTime',
+    'death',
+    'dyingTime',
+    'fallSpeed',
+    'fallForward',
+    'shield',
+    'fixedSpeed',
+    'shieldDeaths',
+    'stumbled',
+    'passed',
+    'sentinelSeen',
+    'invulnerable'
+]);

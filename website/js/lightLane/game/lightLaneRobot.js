@@ -5,7 +5,7 @@
  * followed by each order again ROBOT_STEP later (25 branches), each branch played ROBOT_HORIZON after the latency;
  * a death scores −ROBOT_DEATH plus the time it was put off (when every branch dies within the horizon, the longest
  * reprieve is taken: the next decisions, which see further, may find the way out a two-order branch cannot hold), a
- * stumble −ROBOT_STUMBLE, a coin +1, a bonus +ROBOT_BONUS (user decision: it picks them up too); a first order is worth its best branch plus ROBOT_SAFETY for
+ * stumble −ROBOT_STUMBLE, a coin +1, a bonus +ROBOT_BONUS; a first order is worth its best branch plus ROBOT_SAFETY for
  * each of its second orders that lives without a stumble (a choice that leaves several ways open beats one that
  * leaves a single last-moment escape: without it, the robot put off its move until its latency made it too late); the
  * best first order is given at t + ROBOT_LATENCY. Plays

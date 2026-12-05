@@ -58,7 +58,7 @@ class LightLaneRandom {
     }
 
     /**
-     * @returns {int} its point in its sequence (the saved run, step 12c)
+     * @returns {int} its point in its sequence (the saved run)
      */
     writeState() {
         return this._state;

@@ -73,7 +73,7 @@ class LightLaneRunner {
     }
 
     /**
-     * @returns {object} its saved state (step 12c)
+     * @returns {object} its saved state
      */
     writeState() {
         return LightLaneSaveFields.write(this, LightLaneRunner.SAVED);
@@ -228,7 +228,7 @@ class LightLaneRunner {
     }
 
     /**
-     * @param {boolean} on - the jump boots (the bonus, plan step 12): the next jumps are higher
+     * @param {boolean} on - the jump boots' bonus: the next jumps are higher
      */
     setBoots(on) {
         this._boots = on;
@@ -411,6 +411,27 @@ LightLaneRunner.DEATH_TRIP  = 'trip';
 LightLaneRunner.DEATH_FALL  = 'fall';
 
 // The saved fields (LightLaneSaveFields): those copyFrom copies.
-LightLaneRunner.SAVED = Object.freeze(['lane', 'x', 'y', 'fromX', 'toX', 'laneTime', 'laneSide', 'originLane', 'jumping', 'jumpTime',
-    'jumpHeight', 'jumpTotal', 'fastDrop', 'slideTime', 'sliding', 'queued', 'queuedAge', 'slowTime', 'fragile', 'boots', 'flightTime',
-    'flightFrom']);
+LightLaneRunner.SAVED = Object.freeze([
+    'lane',
+    'x',
+    'y',
+    'fromX',
+    'toX',
+    'laneTime',
+    'laneSide',
+    'originLane',
+    'jumping',
+    'jumpTime',
+    'jumpHeight',
+    'jumpTotal',
+    'fastDrop',
+    'slideTime',
+    'sliding',
+    'queued',
+    'queuedAge',
+    'slowTime',
+    'fragile',
+    'boots',
+    'flightTime',
+    'flightFrom'
+]);

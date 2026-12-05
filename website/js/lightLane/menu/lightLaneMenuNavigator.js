@@ -52,7 +52,7 @@ class LightLaneMenuNavigator {
     }
 
     /**
-     * @returns {boolean} a run is kept to continue (plan step 12c; never under the test mode, which keeps none)
+     * @returns {boolean} a run is kept to continue (never under the test mode, which keeps none)
      */
     canContinue() {
         return (!this._testMode.isActive() && lightLaneRunSave.has());

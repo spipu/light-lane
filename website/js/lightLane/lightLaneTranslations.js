@@ -158,6 +158,12 @@ class LightLaneTranslations {
                 es: '{value} fps'
             },
             // --- Light Lane ---
+            'menu.wallet': {
+                fr: 'Total des pièces',
+                en: 'Total coins',
+                it: 'Monete totali',
+                es: 'Monedas totales'
+            },
             'menu.continue': {
                 fr: 'Continuer',
                 en: 'Continue',

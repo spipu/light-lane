@@ -1,6 +1,6 @@
 /**
- * Save suite (plan step 12c, Continue): the run saved by LightLaneSimulation.saveState(), cloned as IndexedDB clones it
- * (structuredClone), read back by loadState() into a new simulation; both then played with the same orders (the robot's,
+ * Save suite (plan step 12c, Continue): the run saved by LightLaneSimulation.writeState(), cloned as IndexedDB clones it
+ * (structuredClone), read back by readState() into a new simulation; both then played with the same orders (the robot's,
  * given by the first one) stay the same, step after step. Cases: tiers 2, 7 and 21 under way, a flight, a Sentinel's pass,
  * the shield, the magnet pulling coins, a jump, a slide. Each class saves every field it has, but its working ones
  * (a field added later and not saved fails here). A save of another format, or naming a pattern this version does not
@@ -44,8 +44,8 @@ function run() {
         {label: 'the shield on', options: {seed: 16, tier: 3, bonus: 'shield'}, when: (sim) => sim.isBonusOn('shield')},
         {label: 'the magnet pulling coins', options: {seed: 17, tier: 2, bonus: 'magnet'},
             when: (sim) => sim.getTrack().getActive().some((entity) => (entity.isPulled() && !entity.isTaken()))},
-        {label: 'a jump under way', options: {seed: 18, tier: 4}, when: (sim) => (sim.getRunTime() > 5) && sim.getRunner().isJumping()},
-        {label: 'a slide under way', options: {seed: 19, tier: 4}, when: (sim) => (sim.getRunTime() > 5) && sim.getRunner().isSliding()},
+        {label: 'a jump under way', options: {seed: 18, tier: 4}, when: (sim) => ((sim.getRunTime() > 5) && sim.getRunner().isJumping())},
+        {label: 'a slide under way', options: {seed: 19, tier: 4}, when: (sim) => ((sim.getRunTime() > 5) && sim.getRunner().isSliding())},
     ];
     for (const one of cases) {
         const sim   = new Simulation().newRun(Object.assign({shield: true}, one.options));
@@ -60,10 +60,10 @@ function run() {
             c.check(one.label + ': reached', false, 'not within ' + MAX_STEPS + ' steps');
             continue;
         }
-        const saved = structuredClone(sim.saveState());
+        const saved = structuredClone(sim.writeState());
         const copy  = new Simulation();
-        const read  = copy.loadState(saved);
-        const same  = read && util.isDeepStrictEqual(copy.saveState(), sim.saveState());
+        const read  = copy.readState(saved);
+        const same  = (read && util.isDeepStrictEqual(copy.writeState(), sim.writeState()));
         let parted  = null;
         for (let i = 1; (i <= STEPS_AFTER) && (parted === null); i++) {
             out.length = 0;
@@ -72,12 +72,15 @@ function run() {
             copy.advance(game.get('LightLaneTuning').STEP_SECONDS, out);
             sim.getEvents().clear();
             copy.getEvents().clear();
-            if (((i % COMPARE) === 0) && !util.isDeepStrictEqual(copy.saveState(), sim.saveState())) {
+            if (((i % COMPARE) === 0) && !util.isDeepStrictEqual(copy.writeState(), sim.writeState())) {
                 parted = i;
             }
         }
-        c.check(one.label + ' (z ' + sim.getZ().toFixed(0) + '): read back the same, then the same over ' + STEPS_AFTER + ' steps', (same && (parted === null)),
-            ((!read) ? 'refused' : ((!same) ? 'not the same once read' : ('parted by step ' + parted))));
+        c.check(
+            one.label + ' (z ' + sim.getZ().toFixed(0) + '): read back the same, then the same over ' + STEPS_AFTER + ' steps',
+            (same && (parted === null)),
+            ((!read) ? 'refused' : ((!same) ? 'not the same once read' : ('parted by step ' + parted)))
+        );
     }
 
     // A frame-paced run saved mid-frame: the accumulator is kept.
@@ -92,12 +95,12 @@ function run() {
             sim.getEvents().clear();
         }
         const copy = new Simulation();
-        copy.loadState(structuredClone(sim.saveState()));
+        copy.readState(structuredClone(sim.writeState()));
         for (let i = 0; i < 200; i++) {
             sim.advance(FRAME, []);
             copy.advance(FRAME, []);
         }
-        c.check('frames: a run saved between two steps goes on the same', util.isDeepStrictEqual(copy.saveState(), sim.saveState()));
+        c.check('frames: a run saved between two steps goes on the same', util.isDeepStrictEqual(copy.writeState(), sim.writeState()));
     }
 
     // Refused: another format, an unknown pattern, not an object; the simulation stays as it was.
@@ -107,13 +110,13 @@ function run() {
         for (let i = 0; i < 600; i++) {
             sim.advance(game.get('LightLaneTuning').STEP_SECONDS, []);
         }
-        const before  = target.saveState();
-        const other   = Object.assign(structuredClone(sim.saveState()), {format: (Simulation.SAVE_FORMAT + 1)});
-        const unknown = structuredClone(sim.saveState());
+        const before  = target.writeState();
+        const other   = Object.assign(structuredClone(sim.writeState()), {format: (Simulation.SAVE_FORMAT + 1)});
+        const unknown = structuredClone(sim.writeState());
         unknown.generator.encounters.push({z: 1e9, pattern: 'NoSuchPattern', bonus: null});
-        c.check('refused: another format', (target.loadState(other) === false) && util.isDeepStrictEqual(target.saveState(), before));
-        c.check('refused: a pattern this version does not know', (target.loadState(unknown) === false) && util.isDeepStrictEqual(target.saveState(), before));
-        c.check('refused: null, not an object', (target.loadState(null) === false) && (target.loadState('run') === false) && util.isDeepStrictEqual(target.saveState(), before));
+        c.check('refused: another format', (target.readState(other) === false) && util.isDeepStrictEqual(target.writeState(), before));
+        c.check('refused: a pattern this version does not know', (target.readState(unknown) === false) && util.isDeepStrictEqual(target.writeState(), before));
+        c.check('refused: null, not an object', (target.readState(null) === false) && (target.readState('run') === false) && util.isDeepStrictEqual(target.writeState(), before));
     }
 
     return c.failures;
@@ -144,8 +147,11 @@ function checkFields(game, c) {
         const missing = fields.filter((field) => !listed.includes(field));
         const extra   = listed.filter((field) => !fields.includes(field));
         const twice   = listed.filter((field, i) => (listed.indexOf(field) !== i));
-        c.check('fields: ' + name + ' saves all its fields but its working ones', ((missing.length + extra.length + twice.length) === 0),
-            'not listed: ' + missing.join(',') + '; unknown: ' + extra.join(',') + '; twice: ' + twice.join(','));
+        c.check(
+            'fields: ' + name + ' saves all its fields but its working ones',
+            ((missing.length + extra.length + twice.length) === 0),
+            'not listed: ' + missing.join(',') + '; unknown: ' + extra.join(',') + '; twice: ' + twice.join(',')
+        );
     }
 }
 

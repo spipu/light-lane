@@ -129,8 +129,11 @@ function run() {
         const along = ((Tuning.FIRST_ROW + 1) - sim.getZ());
         const run   = play(sim, (reach(along) + 1), [{time: reach(along), order: 'right'}]);
         const block = sim.getTrack().getActive().find((e) => (e.getKind() === Entity.BLOCK));
-        c.check('shield, side: back on its lane, the block stays, no stumble', ((sim.getDeath() === null) && (sim.getRunner().getLane() === -1) && !block.isShattered()
-            && ((run.events.stumble ?? 0) === 0) && (run.events.shieldHit === 1)), 'lane ' + sim.getRunner().getLane());
+        c.check(
+            'shield, side: back on its lane, the block stays, no stumble',
+            ((sim.getDeath() === null) && (sim.getRunner().getLane() === -1) && !block.isShattered() && ((run.events.stumble ?? 0) === 0) && (run.events.shieldHit === 1)),
+            'lane ' + sim.getRunner().getLane()
+        );
     }
     {
         // A strike, then a sweep: both taken by the shield (the sweep in the invulnerable time after it would be too).
@@ -179,8 +182,11 @@ function run() {
         const high = play(sim, 1.5, [{time: 0, order: 'jump'}]);
         play(sim, Tuning.BONUS_TIME.boots);
         const low  = play(sim, 1.5, [{time: 0, order: 'jump'}]);
-        c.check('jump boots: a jump of ' + Tuning.JUMP_HEIGHT_BOOTS + ' m, then of ' + Tuning.JUMP_HEIGHT + ' m after its time',
-            ((Math.abs(high.top - Tuning.JUMP_HEIGHT_BOOTS) < 0.01) && (Math.abs(low.top - Tuning.JUMP_HEIGHT) < 0.01) && !sim.getRunner().hasBoots()), high.top.toFixed(3) + ' m, ' + low.top.toFixed(3) + ' m');
+        c.check(
+            'jump boots: a jump of ' + Tuning.JUMP_HEIGHT_BOOTS + ' m, then of ' + Tuning.JUMP_HEIGHT + ' m after its time',
+            ((Math.abs(high.top - Tuning.JUMP_HEIGHT_BOOTS) < 0.01) && (Math.abs(low.top - Tuning.JUMP_HEIGHT) < 0.01) && !sim.getRunner().hasBoots()),
+            high.top.toFixed(3) + ' m, ' + low.top.toFixed(3) + ' m'
+        );
     }
 
     // --- Flight ---
@@ -209,9 +215,11 @@ function run() {
         });
         const at = (time) => samples.reduce((best, sample) => ((Math.abs(sample[0] - time) < Math.abs(best[0] - time)) ? sample : best))[1];
         c.check('flight: picked up', (picked !== null));
-        c.check('flight: feet ' + Tuning.FLIGHT_HEIGHT + ' m from ' + Tuning.FLIGHT_RISE + ' s to ' + Tuning.FLIGHT_DESCENT + ' s, on the ground at ' + Tuning.FLIGHT_LAND + ' s',
+        c.check(
+            'flight: feet ' + Tuning.FLIGHT_HEIGHT + ' m from ' + Tuning.FLIGHT_RISE + ' s to ' + Tuning.FLIGHT_DESCENT + ' s, on the ground at ' + Tuning.FLIGHT_LAND + ' s',
             ((Math.abs(at(Tuning.FLIGHT_RISE + step) - Tuning.FLIGHT_HEIGHT) < 0.01) && (Math.abs(at(3) - Tuning.FLIGHT_HEIGHT) < 1e-9) && (at(Tuning.FLIGHT_LAND + (2 * step)) === 0)),
-            at(Tuning.FLIGHT_RISE + step).toFixed(3) + ' / ' + at(3) + ' / ' + at(Tuning.FLIGHT_LAND + (2 * step)));
+            at(Tuning.FLIGHT_RISE + step).toFixed(3) + ' / ' + at(3) + ' / ' + at(Tuning.FLIGHT_LAND + (2 * step))
+        );
         c.check('flight: above ' + Tuning.FLIGHT_SAFE + ' m from 0.32 s to 5.37 s', ((first !== null) && (Math.abs(first - 0.32) < 0.02) && (Math.abs(last - 5.37) < 0.02)), first.toFixed(3) + ' → ' + last.toFixed(3) + ' s');
         c.check('flight: jumps and slides dropped, a lane change kept', (((flown.events.jump ?? 0) === 0) && ((flown.events.slide ?? 0) === 0) && (sim.getRunner().getLane() === -1)));
         c.check('flight: over after its time', (!sim.isBonusOn('flight') && (flown.events.bonusEnd === 1)));

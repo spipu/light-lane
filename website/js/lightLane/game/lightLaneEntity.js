@@ -12,46 +12,46 @@
  */
 class LightLaneEntity {
     constructor() {
-        this._serial  = 0;        // a new number each time the generator takes it (the presentation's link to its instance)
-        this._kind    = null;
-        this._code    = null;     // LightLaneTuning.OBSTACLES key, a bonus type, or null for a coin
-        this._lane    = 0;
-        this._x       = 0;        // centre across
-        this._y       = 0;        // a coin's or a bonus's height; 0 for an obstacle
-        this._z       = 0;        // front face (an obstacle) or centre (a coin, a bonus)
-        this._length  = 0;
-        this._box     = {x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0};
-        this._hit     = false;    // its collision has been dealt with
-        this._taken   = false;    // a coin picked up
-        this._takenAt = 0;        // run time of the pick-up (the presentation's fade)
-        this._takenDz = 0;        // the coin's z less the runner's at the pick-up (it then goes on with the runner)
-        this._pulled  = false;    // a coin caught by the magnet
+        this._serial    = 0;      // a new number each time the generator takes it (the presentation's link to its instance)
+        this._kind      = null;
+        this._code      = null;   // LightLaneTuning.OBSTACLES key, a bonus type, or null for a coin
+        this._lane      = 0;
+        this._x         = 0;      // centre across
+        this._y         = 0;      // a coin's or a bonus's height; 0 for an obstacle
+        this._z         = 0;      // front face (an obstacle) or centre (a coin, a bonus)
+        this._length    = 0;
+        this._box       = {x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0};
+        this._hit       = false;  // its collision has been dealt with
+        this._taken     = false;  // a coin picked up
+        this._takenAt   = 0;      // run time of the pick-up (the presentation's fade)
+        this._takenDz   = 0;      // the coin's z less the runner's at the pick-up (it then goes on with the runner)
+        this._pulled    = false;  // a coin caught by the magnet
         this._shattered = false;  // an element broken by the shield (no longer drawn)
-        this._toLane  = 0;        // an enemy's lane at the meeting (a stalker's destination)
-        this._front   = 0;        // an enemy's moving front, z
-        this._warn    = false;    // a stalker announcing its move
-        this._heading = 0;        // the angle of a stalker's path while it moves across, degrees (+: towards +x); its lean
-        this._trail   = false;    // a bike that leaves a light trail
-        this._share   = 0;        // a bike's speed as a share of the runner's
-        this._moveFrom = null;    // a stalker's front when its move across started (its path is a function of its front)
-        this._moveSpan = 0;       // the distance its front runs during the move
-        this._prevBox = {x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0};
+        this._toLane    = 0;      // an enemy's lane at the meeting (a stalker's destination)
+        this._front     = 0;      // an enemy's moving front, z
+        this._warn      = false;  // a stalker announcing its move
+        this._heading   = 0;      // the angle of a stalker's path while it moves across, degrees (+: towards +x); its lean
+        this._trail     = false;  // a bike that leaves a light trail
+        this._share     = 0;      // a bike's speed as a share of the runner's
+        this._moveFrom  = null;   // a stalker's front when its move across started (its path is a function of its front)
+        this._moveSpan  = 0;      // the distance its front runs during the move
+        this._prevBox   = {x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0};
     }
 
     reset() {
-        this._warn    = false;
-        this._trail   = false;
-        this._share   = 0;
-        this._moveFrom = null;
-        this._moveSpan = 0;
-        this._heading = 0;
-        this._kind    = null;
-        this._code    = null;
-        this._hit     = false;
-        this._taken   = false;
-        this._takenAt = 0;
-        this._takenDz = 0;
-        this._pulled  = false;
+        this._warn      = false;
+        this._trail     = false;
+        this._share     = 0;
+        this._moveFrom  = null;
+        this._moveSpan  = 0;
+        this._heading   = 0;
+        this._kind      = null;
+        this._code      = null;
+        this._hit       = false;
+        this._taken     = false;
+        this._takenAt   = 0;
+        this._takenDz   = 0;
+        this._pulled    = false;
         this._shattered = false;
 
         return this;
@@ -222,28 +222,28 @@ class LightLaneEntity {
      * @returns {LightLaneEntity} this, a copy of other (the robot's copies of the simulation)
      */
     copyFrom(other) {
-        this._serial  = other._serial;
-        this._kind    = other._kind;
-        this._code    = other._code;
-        this._lane    = other._lane;
-        this._x       = other._x;
-        this._y       = other._y;
-        this._z       = other._z;
-        this._length  = other._length;
-        this._hit     = other._hit;
-        this._taken   = other._taken;
-        this._takenAt = other._takenAt;
-        this._takenDz = other._takenDz;
-        this._pulled  = other._pulled;
+        this._serial    = other._serial;
+        this._kind      = other._kind;
+        this._code      = other._code;
+        this._lane      = other._lane;
+        this._x         = other._x;
+        this._y         = other._y;
+        this._z         = other._z;
+        this._length    = other._length;
+        this._hit       = other._hit;
+        this._taken     = other._taken;
+        this._takenAt   = other._takenAt;
+        this._takenDz   = other._takenDz;
+        this._pulled    = other._pulled;
         this._shattered = other._shattered;
-        this._toLane  = other._toLane;
-        this._front   = other._front;
-        this._warn    = other._warn;
-        this._heading = other._heading;
-        this._trail   = other._trail;
-        this._share   = other._share;
-        this._moveFrom = other._moveFrom;
-        this._moveSpan = other._moveSpan;
+        this._toLane    = other._toLane;
+        this._front     = other._front;
+        this._warn      = other._warn;
+        this._heading   = other._heading;
+        this._trail     = other._trail;
+        this._share     = other._share;
+        this._moveFrom  = other._moveFrom;
+        this._moveSpan  = other._moveSpan;
         LightLaneEntity._copyBox(this._box, other._box);
         LightLaneEntity._copyBox(this._prevBox, other._prevBox);
 
@@ -251,7 +251,7 @@ class LightLaneEntity {
     }
 
     /**
-     * @returns {object} its saved state (step 12c)
+     * @returns {object} its saved state
      */
     writeState() {
         const state   = LightLaneSaveFields.write(this, LightLaneEntity.SAVED);
@@ -429,6 +429,7 @@ class LightLaneEntity {
     pull(x, y, z, carried, reach) {
         this._pulled = true;
         this._z     += carried;
+
         const dx     = (x - this._x);
         const dy     = (y - this._y);
         const dz     = (z - this._z);
@@ -497,5 +498,27 @@ LightLaneEntity.STALKER = 'stalker';
 LightLaneEntity.MIN_SPEED = 0.1;
 LightLaneEntity.DEGREES   = (180 / Math.PI);
 // The saved fields (LightLaneSaveFields): those copyFrom copies, its boxes apart.
-LightLaneEntity.SAVED = Object.freeze(['serial', 'kind', 'code', 'lane', 'x', 'y', 'z', 'length', 'hit', 'taken', 'takenAt', 'takenDz',
-    'pulled', 'shattered', 'toLane', 'front', 'warn', 'heading', 'trail', 'share', 'moveFrom', 'moveSpan']);
+LightLaneEntity.SAVED = Object.freeze([
+    'serial',
+    'kind',
+    'code',
+    'lane',
+    'x',
+    'y',
+    'z',
+    'length',
+    'hit',
+    'taken',
+    'takenAt',
+    'takenDz',
+    'pulled',
+    'shattered',
+    'toLane',
+    'front',
+    'warn',
+    'heading',
+    'trail',
+    'share',
+    'moveFrom',
+    'moveSpan'
+]);

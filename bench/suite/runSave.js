@@ -53,12 +53,17 @@ async function run() {
     await stored.load();
     c.check('store: the run read at load, its coins banked', stored.has() && (stored.get().state.z === 1234.5) && (stored.get().banked === 12));
     await stored.save(state, 20);
-    c.check('store: written under the key run with its format, its coins banked and its date', (store.record.key === 'run') && (store.record.format === format)
-        && (store.record.banked === 20) && (store.record.state.next === Infinity) && (typeof store.record.date === 'string'));
+    c.check(
+        'store: written under the key run with its format, its coins banked and its date',
+        (store.record.key === 'run') && (store.record.format === format) && (store.record.banked === 20) && (store.record.state.next === Infinity) && (typeof store.record.date === 'string')
+    );
     stored.save(state, 21);
     await stored.clear();
-    c.check('store: a save then a clear asked at once: done in order, nothing left', (store.writes.slice(-2).join(',') === 'save run,clear run') && (store.record === null) && !stored.has(),
-        store.writes.join(','));
+    c.check(
+        'store: a save then a clear asked at once: done in order, nothing left',
+        (store.writes.slice(-2).join(',') === 'save run,clear run') && (store.record === null) && !stored.has(),
+        store.writes.join(',')
+    );
 
     store.writes.length = 0;
     store.record = {id: 1, key: 'run', format: (format + 1), state: state, banked: 3};

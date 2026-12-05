@@ -1,6 +1,6 @@
 /**
  * The score of the run under way (gameplay § 12): 1 point a metre (× 2 under the double score), the coins' points,
- * the coins picked up (a coin counts twice under the double score, user decision); the distance points kept as a float,
+ * the coins picked up (a coin counts twice under the double score); the distance points kept as a float,
  * shown rounded down.
  */
 class LightLaneRunScore {
@@ -53,7 +53,7 @@ class LightLaneRunScore {
     }
 
     /**
-     * @returns {object} its saved state (step 12c)
+     * @returns {object} its saved state
      */
     writeState() {
         return LightLaneSaveFields.write(this, LightLaneRunScore.SAVED);

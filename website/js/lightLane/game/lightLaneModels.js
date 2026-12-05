@@ -59,7 +59,7 @@ class LightLaneModels {
             LightLaneModels._load(LightLaneModels.STRIKE_MARK + (i + 1), LightLaneModels._strikeMark(width));
         });
         LightLaneModels._load(LightLaneModels.STRIKE_BEAM, LightLaneModels._strikeBeam());
-        // A sweep's warning: its frame, steady, and apart the line on the way through, which blinks (user decision).
+        // A sweep's warning: its frame, steady, and apart the line on the way through, which blinks.
         LightLaneTuning.SWEEP_WIDTH.forEach((width, i) => {
             for (const height of Object.keys(LightLaneTuning.SWEEP_DRAWN)) {
                 const drawn = LightLaneTuning.SWEEP_DRAWN[height];
@@ -1000,7 +1000,7 @@ class LightLaneModels {
         return b.data();
     }
 
-    // A sweep warning's line on the way through (user decision): over a low ray its top one (jump), under a high ray its
+    // A sweep warning's line on the way through: over a low ray its top one (jump), under a high ray its
     // bottom one (slide); WARN, in the plane z = 0.
     static _sweepLine(width, [y0, y1], height) {
         const w = (width / 2);
@@ -1022,17 +1022,18 @@ class LightLaneModels {
         const [size, depth] = LightLaneTuning.BONUS_SIZE;
         const radius  = (size / 2);
         const centre  = [0, radius, 0];
-        const angle   = (k) => (Math.PI * (0.5 + (k / 3)));
-        const hexagon = [0, 1, 2, 3, 4, 5].map((k) => [(radius * Math.cos(angle(k))), (radius + (radius * Math.sin(angle(k)))), 0]);
+        const sides   = LightLaneModels.HEXAGON_SIDES;
+        const corners = [...Array(sides).keys()];
+        const hexagon = corners.map((k) => LightLaneModels._lifted(LightLaneModels.hexagonCorner(k, radius), radius));
         const b       = new LightLaneObjectBuilder();
         const d       = (depth / 2);
         const rgb     = LightLaneTuning.COLOR.BONUS;
         for (const side of [-1, 1]) {
             b.facing(hexagon.map(([x, y]) => [x, y, (side * d)]), centre, LightLaneTuning.COLOR.BODY_TOP);
         }
-        for (let k = 0; k < 6; k++) {
+        for (let k = 0; k < sides; k++) {
             const [x0, y0] = hexagon[k];
-            const [x1, y1] = hexagon[(k + 1) % 6];
+            const [x1, y1] = hexagon[(k + 1) % sides];
             b.facing([[x0, y0, -d], [x1, y1, -d], [x1, y1, d], [x0, y0, d]], centre, LightLaneTuning.COLOR.BODY_TOP);
         }
         const width = LightLaneModels.BONUS_STRIP;
@@ -1042,7 +1043,7 @@ class LightLaneModels {
             const scale = (size / LightLaneModels.BONUS_ICON_SIZE);
             const place = ([x, y]) => [(-side * x * scale), (radius + (y * scale)), z];
             const inner = (radius - (width / 2));
-            const ring  = [0, 1, 2, 3, 4, 5, 0].map((k) => [((inner / scale) * Math.cos(angle(k))), ((inner / scale) * Math.sin(angle(k)))]);
+            const ring  = [...corners, 0].map((k) => LightLaneModels.hexagonCorner(k, (inner / scale)));
             for (const polyline of [ring, ...icon]) {
                 for (let k = 0; (k + 1) < polyline.length; k++) {
                     LightLaneModels._strip(b, place(polyline[k]), place(polyline[k + 1]), width, rgb, [0, radius, 0]);
@@ -1053,6 +1054,22 @@ class LightLaneModels {
         return b.data();
     }
 
+    /**
+     * @param {int}    k      - a corner of the bonuses' hexagon, 0 at the top, counterclockwise
+     * @param {number} radius
+     * @returns {number[]} its [x, y] around the hexagon's centre
+     */
+    static hexagonCorner(k, radius) {
+        const angle = (Math.PI * (LightLaneModels.HEXAGON_START + ((2 * k) / LightLaneModels.HEXAGON_SIDES)));
+
+        return [(radius * Math.cos(angle)), (radius * Math.sin(angle))];
+    }
+
+    // A corner of the hexagon raised so that the hexagon stands on y = 0, in the plane z = 0.
+    static _lifted([x, y], radius) {
+        return [x, (radius + y), 0];
+    }
+
     // A flat glowing strip `width` wide from p to q in the plane z of both, facing away from `inside`.
     static _strip(b, p, q, width, rgb, inside) {
         const dx = (q[0] - p[0]);
@@ -1060,7 +1077,13 @@ class LightLaneModels {
         const k  = ((width / 2) / Math.hypot(dx, dy));
         const nx = (-dy * k);
         const ny = (dx * k);
-        b.facing([[(p[0] + nx), (p[1] + ny), p[2]], [(q[0] + nx), (q[1] + ny), q[2]], [(q[0] - nx), (q[1] - ny), q[2]], [(p[0] - nx), (p[1] - ny), p[2]]], inside, rgb, true);
+        const corners = [
+            [(p[0] + nx), (p[1] + ny), p[2]],
+            [(q[0] + nx), (q[1] + ny), q[2]],
+            [(q[0] - nx), (q[1] - ny), q[2]],
+            [(p[0] - nx), (p[1] - ny), p[2]]
+        ];
+        b.facing(corners, inside, rgb, true);
     }
 
     // The magnet's ring on the floor under the runner (art § 5.2): MAGNET_RING_SEGMENTS flat COLOR.BONUS strips around
@@ -1073,7 +1096,8 @@ class LightLaneModels {
         const b      = new LightLaneObjectBuilder();
         const at     = (k, r) => [(r * Math.cos(2 * Math.PI * k / count)), y, (r * Math.sin(2 * Math.PI * k / count))];
         for (let k = 0; k < count; k++) {
-            b.facing([at(k, (radius - half)), at(k, (radius + half)), at((k + 1), (radius + half)), at((k + 1), (radius - half))], [0, (y - 1), 0], LightLaneTuning.COLOR.BONUS, true);
+            const corners = [at(k, (radius - half)), at(k, (radius + half)), at((k + 1), (radius + half)), at((k + 1), (radius - half))];
+            b.facing(corners, [0, (y - 1), 0], LightLaneTuning.COLOR.BONUS, true);
         }
 
         return b.data();
@@ -1166,12 +1190,30 @@ LightLaneModels.BONUS_LIFT  = 0.005;
 // The size (across) the pictograms below are drawn for; a prism of another size scales them.
 LightLaneModels.BONUS_ICON_SIZE = 0.60;
 LightLaneModels.BONUS_ICONS = Object.freeze({
-    double: [[[-0.15, 0.07], [-0.03, -0.07]], [[-0.15, -0.07], [-0.03, 0.07]], [[0.02, 0.09], [0.14, 0.09], [0.14, 0.01], [0.02, -0.09], [0.14, -0.09]]],
-    magnet: [[[-0.1, 0.12], [-0.1, -0.05], [-0.05, -0.11], [0.05, -0.11], [0.1, -0.05], [0.1, 0.12]]],
-    shield: [[[-0.11, 0.11], [0, 0.13], [0.11, 0.11], [0.11, -0.01], [0.07, -0.08], [0, -0.14], [-0.07, -0.08], [-0.11, -0.01], [-0.11, 0.11]]],
-    boots:  [[[-0.12, 0.0], [0, 0.11], [0.12, 0.0]], [[-0.12, -0.11], [0, 0.0], [0.12, -0.11]]],
-    flight: [[[0, -0.13], [0, 0.13]], [[-0.07, 0.06], [0, 0.13], [0.07, 0.06]], [[-0.15, -0.01], [0, -0.07], [0.15, -0.01]]],
+    boots: [
+        [[-0.12, 0.0], [0, 0.11], [0.12, 0.0]],
+        [[-0.12, -0.11], [0, 0.0], [0.12, -0.11]]
+    ],
+    double: [
+        [[-0.15, 0.07], [-0.03, -0.07]],
+        [[-0.15, -0.07], [-0.03, 0.07]],
+        [[0.02, 0.09], [0.14, 0.09], [0.14, 0.01], [0.02, -0.09], [0.14, -0.09]]
+    ],
+    flight: [
+        [[0, -0.13], [0, 0.13]],
+        [[-0.07, 0.06], [0, 0.13], [0.07, 0.06]],
+        [[-0.15, -0.01], [0, -0.07], [0.15, -0.01]]
+    ],
+    magnet: [
+        [[-0.1, 0.12], [-0.1, -0.05], [-0.05, -0.11], [0.05, -0.11], [0.1, -0.05], [0.1, 0.12]]
+    ],
+    shield: [
+        [[-0.11, 0.11], [0, 0.13], [0.11, 0.11], [0.11, -0.01], [0.07, -0.08], [0, -0.14], [-0.07, -0.08], [-0.11, -0.01], [-0.11, 0.11]]
+    ]
 });
+// The bonuses' hexagon: its sides, its first corner's angle (× π: at the top).
+LightLaneModels.HEXAGON_SIDES = 6;
+LightLaneModels.HEXAGON_START = 0.5;
 LightLaneModels.MAGNET_RING = 'magnetRing';
 LightLaneModels.SWEEP_LANES = Object.freeze(['3', '5']);
 // The enemies' shell: the roundness of its sections (1 an ellipse, lower squarer); a section's faces in order from its

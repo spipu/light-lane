@@ -543,7 +543,7 @@
     border-left-color: #78D6E8;
 }
 
-/* --- The coins kept across the runs (LightLaneWallet), top left of the main menu only (user decisions), across from the
+/* --- The coins kept across the runs (LightLaneWallet), top left of the main menu only, across from the
    help button. The diamond as high as Oswald's figures (0.80 em, measured), standing on their baseline: from their foot to
    their top. --- */
 
@@ -729,8 +729,8 @@
 }
 
 /* The bonuses on (art § 9), under the pause button, in the order they came on, all of one size: a pictogram 72 px
-   (6.67cqh, user request: twice the first one), a bar 160 × 8 px (14.8cqh × 0.74cqh), its fill the time left; both in
-   the bonuses' fluorescent green (user request: as on the track). */
+   (6.67cqh), a bar 160 × 8 px (14.8cqh × 0.74cqh), its fill the time left; both in the bonuses' fluorescent green, as
+   on the track. */
 .light-lane-hud-bonuses {
     position: absolute;
     top: 15.5cqh;

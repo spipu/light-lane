@@ -44,21 +44,12 @@ class MainMenuScreen extends AbstractLightLaneMenuScreen {
         const {titleEl, listEl} = this._buildSimpleMenu('');
         this._addLogo(titleEl);
 
-        // Continue (plan step 12c): first, so selected, when a run is kept; Play then asks before dropping it.
+        // Continue first, so selected, when a run is kept; Play then asks before the new run drops it.
         const kept = this._navigator.canContinue();
         if (kept) {
             this._addListItem(listEl, appTranslator.get('menu.continue'), () => this._navigator.continueGame());
         }
-        this._addListItem(listEl, appTranslator.get('menu.play'), () => {
-            if (!kept) {
-                this._navigator.startGame();
-                return;
-            }
-            new AppMenuModal(this._display).confirm(appTranslator.get('menu.playConfirm'), () => {
-                lightLaneRunSave.clear();
-                this._navigator.startGame();
-            }, null, null, true, appTranslator.get('menu.playLostDetail'));
-        });
+        this._addListItem(listEl, appTranslator.get('menu.play'), () => this._play(kept));
         this._addListItem(listEl, appTranslator.get('menu.bestScores'), () => {
             this._navigator.openBestScores();
         });
@@ -74,12 +65,27 @@ class MainMenuScreen extends AbstractLightLaneMenuScreen {
         this._nav.selectFirst();
     }
 
-    // The coins kept across the runs (LightLaneWallet, user decision) in the top left corner, across from the help: the
+    _play(kept) {
+        if (!kept) {
+            this._navigator.startGame();
+            return;
+        }
+        new AppMenuModal(this._display).confirm(
+            appTranslator.get('menu.playConfirm'),
+            () => this._navigator.startGame(),
+            null,
+            null,
+            true,
+            appTranslator.get('menu.playLostDetail')
+        );
+    }
+
+    // The coins kept across the runs (LightLaneWallet) in the top left corner, across from the help: the
     // diamond of a coin and the number.
     _addWallet() {
         const wallet = this._addElement('div', 'light-lane-wallet');
-        wallet.setAttribute('aria-label', appTranslator.get('over.wallet'));
         const icon   = AppMenuDom.addElement(wallet, 'span', 'light-lane-wallet-icon');
+        wallet.setAttribute('aria-label', appTranslator.get('menu.wallet'));
         icon.innerHTML = LightLaneHud.COIN_ICON;
         AppMenuDom.addText(wallet, 'light-lane-wallet-value', new Intl.NumberFormat(appTranslator.getLocale()).format(lightLaneWallet.getCoins()));
     }

@@ -63,6 +63,7 @@ class LightLanePresentation {
         this._deathLight   = null;    // {time, duration} from a death on: the light flares, then dies down
         this._ring         = null;    // the magnet's ring
         this._bonusEnded   = {};      // a bonus type → the presentation time its show ended (its fade after it), or null
+        this._bonusRise    = {};      // a bonus type → its fade-in level while on, 0 → 1
         this._runnerLight  = LightLaneTuning.LIGHT_COMPENSATION;   // the runner's render light set last
         this._at           = [0, 0, 0];   // a burst's centre, written in place
     }
@@ -177,6 +178,7 @@ class LightLanePresentation {
         this._time         = 0;
         for (const type of LightLaneSimulation.BONUSES) {
             this._bonusEnded[type] = null;
+            this._bonusRise[type]  = 0;
         }
         this._paintLines(false);
         this._runnerLight  = LightLaneTuning.LIGHT_COMPENSATION;
@@ -191,9 +193,7 @@ class LightLanePresentation {
     }
 
     /**
-     * A run read back (plan step 12c, Continue): as a new run, the camera on the runner, the track's instances taken
-     * again by the entities read back, the runner's lines and clip from its state (a jump, a slide, a flight) instead of
-     * the idle one; the countdown of a resume follows.
+     * A run read back (Continue): as a new run, but the runner's clip from its state (a jump, a slide, a flight).
      *
      * @returns {LightLanePresentation} this
      */
@@ -356,7 +356,7 @@ class LightLanePresentation {
         } else if (state === LightLaneSimulation.RUNNING) {
             this._chooseRunningClip(runner, simulation.getSpeed(), dt);
         }
-        this._trackBonusEnds();
+        this._trackBonusShows(dt);
         this._paintLines(runner.isFragile() && ((Math.floor(this._time * LightLaneTuning.FRAGILE_BLINK_HZ * 2) % 2) === 0));
         // Invulnerable after the shield's hit: its light alternates (art § 7).
         const dim   = (simulation.isInvulnerable() && ((Math.floor(this._time * LightLaneTuning.INVULNERABLE_BLINK_HZ * 2) % 2) === 1));
@@ -374,7 +374,7 @@ class LightLanePresentation {
     }
 
     _chooseRunningClip(runner, speed, dt) {
-        const fade = LightLaneTuning.FADE_SHORT_CLIP;
+        const fade   = LightLaneTuning.FADE_SHORT_CLIP;
         const flying = runner.isFlying();
         if (flying && !this._flying) {
             this._restart = true;
@@ -397,9 +397,8 @@ class LightLanePresentation {
     }
 
     /**
-     * The flight: the jump clip in slow motion on the flight's path (art § 6.2), FLIGHT_CLIP_RISE of it over the rise,
-     * FLIGHT_CLIP_HOLD over the time held up, the rest over the descent; its pace set each frame so that the frame ends
-     * on the clip's time of the flight's time.
+     * The flight: the jump clip in slow motion on its path (art § 6.2), FLIGHT_CLIP_RISE of it up, FLIGHT_CLIP_HOLD held,
+     * the rest down; its pace set each frame to end the frame on the clip's time (the player cannot seek).
      *
      * @param {number} time - the time since the flight began (s)
      * @param {number} dt - the frame's time (s)
@@ -448,7 +447,7 @@ class LightLanePresentation {
     _paintLines(fragile) {
         const color = LightLaneTuning.COLOR;
         for (const group of this._lines) {
-            const level = (((fragile) || (group.bonus === null)) ? 0 : Math.max(0, this._showLevel(group.bonus)));
+            const level = (((fragile) || (group.bonus === null)) ? 0 : this._showLevel(group.bonus));
             const shown = ((fragile) ? LightLanePresentation.FRAGILE_LEVEL : level);
             if (shown === group.shown) {
                 continue;
@@ -465,7 +464,7 @@ class LightLanePresentation {
     }
 
     /**
-     * The runner's glowing faces by group: the material of each (the model's `extras.group`, user request: a bonus turns
+     * The runner's glowing faces by group: the material of each (the model's `extras.group`: a bonus turns
      * a part of the body green), read in the faces' order (one face a triangle, two for a material drawn both sides).
      *
      * @param {AnimatedModel} model
@@ -496,10 +495,14 @@ class LightLanePresentation {
     }
 
     // A bonus's end seen: the time its show fades out from (picked up again, it shows again).
-    _trackBonusEnds() {
+    _trackBonusShows(dt) {
+        const fade = LightLaneTuning.BONUS_SHOW_FADE;
         for (const type of LightLaneSimulation.BONUSES) {
             const on = this._simulation.isBonusOn(type);
             if (on) {
+                // On again during its fade-out: it fades in from there.
+                const from = ((this._bonusEnded[type] === LightLanePresentation.SHOWN) ? this._bonusRise[type] : this._fadeOutLevel(type));
+                this._bonusRise[type]  = Math.min(1, (from + (dt / fade)));
                 this._bonusEnded[type] = LightLanePresentation.SHOWN;
             } else if (this._bonusEnded[type] === LightLanePresentation.SHOWN) {
                 this._bonusEnded[type] = this._time;
@@ -507,26 +510,34 @@ class LightLanePresentation {
         }
     }
 
-    /**
-     * How much a bonus shows on the runner (user requests): fading in over its first BONUS_SHOW_FADE seconds, blinking
-     * over its last BONUS_SHOW_BLINK_FROM seconds, fading out over the BONUS_SHOW_FADE seconds after its end.
-     *
-     * @param {string} type - a BONUS_TYPES key
-     * @returns {number} 0 → 1 (0: not shown), or −1 in a blink's dark half
-     */
-    _showLevel(type) {
-        const fade = LightLaneTuning.BONUS_SHOW_FADE;
-        if (!this._simulation.isBonusOn(type)) {
-            const ended = this._bonusEnded[type];
-            return (((ended === null) || (ended === LightLanePresentation.SHOWN)) ? 0 : Math.max(0, (1 - ((this._time - ended) / fade))));
-        }
-        const left    = this._simulation.getBonusLeft(type);
-        const elapsed = (LightLaneTuning.BONUS_TIME[type] - left);
-        if ((left <= LightLaneTuning.BONUS_SHOW_BLINK_FROM) && ((Math.floor(left * LightLaneTuning.BONUS_SHOW_BLINK_HZ * 2) % 2) === 1)) {
-            return -1;
+    // A bonus off: its level fading out over the BONUS_SHOW_FADE seconds after its end (0 when none).
+    _fadeOutLevel(type) {
+        const ended = this._bonusEnded[type];
+        if ((ended === null) || (ended === LightLanePresentation.SHOWN)) {
+            return 0;
         }
 
-        return Math.min(1, (elapsed / fade));
+        return Math.max(0, (1 - ((this._time - ended) / LightLaneTuning.BONUS_SHOW_FADE)));
+    }
+
+    /**
+     * How much a bonus shows on the runner: fading in over BONUS_SHOW_FADE seconds once on (from where a fade-out under
+     * way stood), blinking over its last BONUS_SHOW_BLINK_FROM seconds, fading out over the BONUS_SHOW_FADE seconds after
+     * its end.
+     *
+     * @param {string} type - a BONUS_TYPES key
+     * @returns {number} 0 → 1 (0: not shown, a blink's dark half included)
+     */
+    _showLevel(type) {
+        if (!this._simulation.isBonusOn(type)) {
+            return this._fadeOutLevel(type);
+        }
+        const left = this._simulation.getBonusLeft(type);
+        if ((left <= LightLaneTuning.BONUS_SHOW_BLINK_FROM) && ((Math.floor(left * LightLaneTuning.BONUS_SHOW_BLINK_HZ * 2) % 2) === 1)) {
+            return 0;
+        }
+
+        return this._bonusRise[type];
     }
 
     // --- Drawing ---
@@ -920,7 +931,7 @@ class LightLanePresentation {
         const height = LightLaneSentinel.HEIGHT[attack];
         const wide   = ((this._simulation.laneExists(LightLaneTrackGenerator.OUTER)) ? 1 : 0);
         if (t < LightLaneTuning.SWEEP_WARN) {
-            // The frame steady, its line on the way through blinking (user decision).
+            // The frame steady, its line on the way through blinking.
             views.frame.setObject(this._id(LightLaneModels.sweepCode(true, wide, height)));
             views.frame.placeAt(0, -LightLaneTuning.TILE_THICKNESS, (z + LightLaneTuning.SWEEP_AHEAD));
             this._engine.drawInstance(views.frame);

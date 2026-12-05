@@ -112,15 +112,20 @@ function run() {
         const times    = [...Array(count).keys()].map((i) => Sentinel.attackTime(i));
         const spaced   = times.every((t, i) => ((i === 0) || ((t - times[i - 1]) >= (strike - 1e-9))));
         const presence = (Tuning.SENTINEL_PRESENT + ((count - Tuning.SENTINEL_ATTACKS_BASE) * Tuning.SENTINEL_ATTACK_STEP));
-        c.check(count + ' attacks: presence ' + presence.toFixed(2) + ' s, none cut by the next, the last over within it',
+        c.check(
+            count + ' attacks: presence ' + presence.toFixed(2) + ' s, none cut by the next, the last over within it',
             ((ship.getAttackCount() === count) && (Math.abs(ship.getPresence() - presence) < 1e-9) && spaced && ((times[count - 1] + strike) < presence)),
-            times.map((t) => t.toFixed(2)).join(', ') + ' s');
+            times.map((t) => t.toFixed(2)).join(', ') + ' s'
+        );
         // Played: every attack announced, the pass over after its arrival, presence and departure (sweeps low jumped
         // over would need a script: written as nothing, each attack is only announced).
         const played = pass(Array(count).fill(null), [], z);
         const total  = (Tuning.SENTINEL_ARRIVE + presence + Tuning.SENTINEL_LEAVE_TIME);
-        c.check(count + ' attacks: all announced, the pass over in ' + total.toFixed(2) + ' s', (played.over && (played.announced === count) && (Math.abs(played.time - total) < (2 * step))),
-            played.announced + ' announced, ' + played.time.toFixed(3) + ' s');
+        c.check(
+            count + ' attacks: all announced, the pass over in ' + total.toFixed(2) + ' s',
+            (played.over && (played.announced === count) && (Math.abs(played.time - total) < (2 * step))),
+            played.announced + ' announced, ' + played.time.toFixed(3) + ' s'
+        );
     }
 
     return c.failures;

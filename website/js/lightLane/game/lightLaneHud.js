@@ -97,13 +97,13 @@ class LightLaneHud extends AbstractHud {
         });
         els.fps        = this._add(root, 'div', 'light-lane-hud-fps');
         // A gauge a bonus, shown while it is on.
-        const gauges   = this._add(root, 'div', 'light-lane-hud-bonuses');
-        this._gauges   = {};
+        const gauges = this._add(root, 'div', 'light-lane-hud-bonuses');
+        this._gauges = {};
         for (const type of LightLaneSimulation.BONUSES) {
             const gauge = this._add(gauges, 'div', 'light-lane-hud-bonus');
             const icon  = this._add(gauge, 'span', 'light-lane-hud-bonus-icon');
-            icon.innerHTML = LightLaneHud._bonusIcon(type);
             const bar   = this._add(gauge, 'span', 'light-lane-hud-bonus-bar');
+            icon.innerHTML     = LightLaneHud._bonusIcon(type);
             this._gauges[type] = {root: gauge, fill: this._add(bar, 'span', 'light-lane-hud-bonus-fill'), on: null, width: null, rank: null};
         }
         this.refreshTexts();
@@ -203,7 +203,7 @@ class LightLaneHud extends AbstractHud {
     static _bonusIcon(type) {
         const radius = (LightLaneModels.BONUS_ICON_SIZE / 2);
         const point  = ([x, y]) => (x.toFixed(3) + ' ' + (-y).toFixed(3));
-        const ring   = [0, 1, 2, 3, 4, 5].map((k) => [(radius * Math.cos(Math.PI * (0.5 + (k / 3)))), (radius * Math.sin(Math.PI * (0.5 + (k / 3))))]);
+        const ring   = [...Array(LightLaneModels.HEXAGON_SIDES).keys()].map((k) => LightLaneModels.hexagonCorner(k, radius));
         const lines  = [[...ring, ring[0]], ...LightLaneModels.BONUS_ICONS[type]].map((line) => ('M' + line.map(point).join(' L')));
         const box    = (radius * LightLaneHud.ICON_MARGIN);
 

@@ -139,7 +139,7 @@ LightLaneTuning.COLOR = Object.freeze({
     PLAYER_FRAGILE: [206, 123, 66],
     COIN:           [240, 252, 255],
     AID:            [120, 214, 232],
-    // The bonuses on the track: fluorescent green (user decision).
+    // The bonuses on the track: fluorescent green.
     BONUS:          [57, 255, 20],
     WARN:           [216, 160, 75],
     DANGER:         [206, 123, 66],
@@ -307,8 +307,8 @@ LightLaneTuning.ENEMY_SHAPE = Object.freeze({
 
 // --- The Sentinel (gameplay § 7, generation § 7.2) ---
 // First pass SENTINEL_FIRST_AFTER into tier SENTINEL_TIER; the next arrives SENTINEL_SPACING (± SENTINEL_SPACING_JITTER,
-// drawn each time) after the end of the last one's bridled stretch (user decision: the plain track between two passes
-// stays the same however long a pass is).
+// drawn each time) after the end of the last one's bridled stretch: the plain track between two passes stays the same
+// however long a pass is.
 LightLaneTuning.SENTINEL_TIER           = 6;
 LightLaneTuning.SENTINEL_FIRST_AFTER    = 150;
 LightLaneTuning.SENTINEL_SPACING        = 750;
@@ -333,7 +333,7 @@ LightLaneTuning.SENTINEL_BRIDLE      = 11.5;
 LightLaneTuning.SENTINEL_GAP         = 1.4;
 LightLaneTuning.SENTINEL_PATTERNS    = Object.freeze(['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'D1', 'D2', 'D3', 'D4', 'D5']);
 // SENTINEL_ATTACKS_BASE attacks a pass, one more every SENTINEL_ATTACKS_EVERY metres from there, SENTINEL_ATTACKS_MAX at
-// most (user decision); the first SENTINEL_ATTACK_FIRST into its presence, then every SENTINEL_ATTACK_STEP (a strike's
+// most; the first SENTINEL_ATTACK_FIRST into its presence, then every SENTINEL_ATTACK_STEP (a strike's
 // warning, column and trace: none cut by the next); each attack past the base lengthens its presence by a step, so the
 // last strike is always over 0.05 s before it ends. Strike STRIKE_CHANCE, else a sweep, low or high (never the same
 // height twice in a row).
@@ -360,11 +360,10 @@ LightLaneTuning.STRIKE_BEAM          = Object.freeze([1.6, 6.0, 22]);
 // The mark's and the ray's see-through (art § 5.2).
 LightLaneTuning.STRIKE_MARK_ALPHA    = 0.6;
 LightLaneTuning.SWEEP_ALPHA          = 0.5;
-// Sweep (§ 7.3): a frame SWEEP_AHEAD of the runner for SWEEP_WARN (its line on the way through blinking at SWEEP_BLINK_HZ,
-// user decision: the top one over a low ray, the bottom one under a high ray), then a ray coming at
-// SWEEP_SPEED relative, gone SWEEP_PAST behind the runner; its box [y0, y1] low or high, SWEEP_DEPTH thick; drawn
-// [y0, y1] by SWEEP_DRAWN, SWEEP_THICK thick, SWEEP_WIDTH [3 lanes, 5 lanes] wide. The high one raised (user decision: one
-// did not see it could be slid under).
+// Sweep (§ 7.3): a frame SWEEP_AHEAD of the runner for SWEEP_WARN (its line on the way through blinking at SWEEP_BLINK_HZ:
+// the top one over a low ray, the bottom one under a high ray), then a ray coming at SWEEP_SPEED relative, gone
+// SWEEP_PAST behind the runner; its box [y0, y1] low or high, SWEEP_DEPTH thick; drawn [y0, y1] by SWEEP_DRAWN,
+// SWEEP_THICK thick, SWEEP_WIDTH [3 lanes, 5 lanes] wide.
 LightLaneTuning.SWEEP_AHEAD          = 26;
 LightLaneTuning.SWEEP_WARN           = 0.9;
 LightLaneTuning.SWEEP_BLINK_HZ       = 4;
@@ -392,7 +391,7 @@ LightLaneTuning.ROBOT_STEP     = 0.15;
 LightLaneTuning.ROBOT_LATENCY  = 0.45;
 LightLaneTuning.ROBOT_HORIZON  = 1.2;
 LightLaneTuning.ROBOT_STUMBLE  = 1000;
-// A bonus picked up earns ROBOT_BONUS (user decision: the robot picks them up too), far below what a stumble costs.
+// A bonus picked up earns ROBOT_BONUS, far below what a stumble costs.
 LightLaneTuning.ROBOT_BONUS    = 10;
 // A first order earns ROBOT_SAFETY for each second order that lives without a stumble after it.
 LightLaneTuning.ROBOT_SAFETY   = 3;
@@ -526,10 +525,9 @@ LightLaneTuning.BONUS_EVERY       = Object.freeze([
 LightLaneTuning.BONUS_TYPES  = Object.freeze({double: 25, magnet: 25, shield: 20, boots: 15, flight: 15});
 // Their centre's height; how long each lasts once picked up, s (the shield: until its first hit, that long at most).
 LightLaneTuning.BONUS_HEIGHT = 0.9;
-// The test mode's `bonus:<type>`: a bonus every BONUS_TEST_EVERY seconds of run, the first that long after the start
-// (user request: no waiting to check one).
-LightLaneTuning.BONUS_TEST_EVERY = 10;
 LightLaneTuning.BONUS_TIME   = Object.freeze({double: 10, magnet: 10, shield: 15, boots: 10, flight: 6.0});
+// The test mode's `bonus:<type>`: a bonus every BONUS_TEST_EVERY seconds of run, the first that long after the start.
+LightLaneTuning.BONUS_TEST_EVERY = 10;
 // Magnet: a coin within MAGNET_ACROSS across and 0 < dz ≤ MAGNET_AHEAD flies to the runner's centre at MAGNET_SPEED
 // relative, picked up on contact.
 LightLaneTuning.MAGNET_ACROSS = 2.5;
@@ -558,18 +556,18 @@ LightLaneTuning.FLIGHT_COIN_STEP    = 0.25;
 LightLaneTuning.FLIGHT_COIN_FROM    = 1.0;
 LightLaneTuning.FLIGHT_LANDING      = Object.freeze([4.6, 6.6]);
 LightLaneTuning.FLIGHT_ENEMY_MARGIN = 50;
-// Drawn (art § 5.2): a hexagonal prism BONUS_SIZE [across and high, deep] standing (1.2 times the first size, user
-// request), its pictogram in COLOR.BONUS lines; the magnet's ring on the floor, MAGNET_RING_RADIUS (0.8 times the first
-// size, in COLOR.BONUS: user request), MAGNET_RING_SEGMENTS. While invulnerable, the runner's light alternates 1 / INVULNERABLE_DIM at INVULNERABLE_BLINK_HZ.
+// Drawn (art § 5.2): a hexagonal prism BONUS_SIZE [across and high, deep] standing, its pictogram in COLOR.BONUS lines;
+// the magnet's ring on the floor in COLOR.BONUS, MAGNET_RING_RADIUS, MAGNET_RING_SEGMENTS. While invulnerable, the
+// runner's light alternates 1 / INVULNERABLE_DIM at INVULNERABLE_BLINK_HZ.
 LightLaneTuning.BONUS_SIZE            = Object.freeze([0.72, 0.24]);
 LightLaneTuning.MAGNET_RING_RADIUS    = 0.56;
 LightLaneTuning.MAGNET_RING_SEGMENTS  = 12;
 LightLaneTuning.INVULNERABLE_DIM      = 0.4;
 LightLaneTuning.INVULNERABLE_BLINK_HZ = 10;
-// What shows a bonus on the runner (user requests): the magnet's ring, the runner's lines turned COLOR.BONUS (its arms
+// What shows a bonus on the runner: the magnet's ring, the runner's lines turned COLOR.BONUS (its arms
 // for the double score, its shins for the boots, its torso, hips and head for the shield). It fades in over its first
-// BONUS_SHOW_FADE seconds, blinks at BONUS_SHOW_BLINK_HZ over its last BONUS_SHOW_BLINK_FROM seconds, then fades out
-// over the BONUS_SHOW_FADE seconds after its end.
+// BONUS_SHOW_FADE seconds (from a fade-out under way), blinks at BONUS_SHOW_BLINK_HZ over its last BONUS_SHOW_BLINK_FROM
+// seconds, then fades out over the BONUS_SHOW_FADE seconds after its end.
 LightLaneTuning.BONUS_SHOW_FADE       = 1;
 LightLaneTuning.BONUS_SHOW_BLINK_FROM = 3;
 LightLaneTuning.BONUS_SHOW_BLINK_HZ   = 4;

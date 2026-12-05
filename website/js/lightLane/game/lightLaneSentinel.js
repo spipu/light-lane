@@ -71,7 +71,7 @@ class LightLaneSentinel {
     }
 
     /**
-     * @returns {object} its saved state (step 12c)
+     * @returns {object} its saved state
      */
     writeState() {
         const state   = LightLaneSaveFields.write(this, LightLaneSentinel.SAVED);
@@ -166,7 +166,7 @@ class LightLaneSentinel {
         return (this._phase !== LightLaneSentinel.AWAY);
     }
 
-    // The pass's attacks.
+    // How many attacks the pass under way plays.
     getAttackCount() {
         return this._count;
     }
@@ -328,5 +328,19 @@ LightLaneSentinel.HEIGHT     = Object.freeze({sweepLow: 'low', sweepHigh: 'high'
 // Its random source: seeded from the run's.
 LightLaneSentinel.SEED       = 0x3E71;
 // The saved fields (LightLaneSaveFields): those copyFrom copies, its random source and its attacks apart.
-LightLaneSentinel.SAVED      = Object.freeze(['phase', 'time', 'x', 'y', 'ahead', 'lastSweep', 'attack', 'index', 'attackT', 'aimX', 'sweepD',
-    'hit', 'count', 'presence']);
+LightLaneSentinel.SAVED = Object.freeze([
+    'phase',
+    'time',
+    'x',
+    'y',
+    'ahead',
+    'lastSweep',
+    'attack',
+    'index',
+    'attackT',
+    'aimX',
+    'sweepD',
+    'hit',
+    'count',
+    'presence'
+]);

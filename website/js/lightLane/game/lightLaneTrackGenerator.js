@@ -136,7 +136,7 @@ class LightLaneTrackGenerator {
     }
 
     /**
-     * @returns {object} its saved state (step 12c): its random sources, its entities, its lists and records; the
+     * @returns {object} its saved state: its random sources, its entities, its lists and records; the
      *          encounters' patterns by their Id
      */
     writeState() {
@@ -405,6 +405,11 @@ class LightLaneTrackGenerator {
         return ((this._locked !== null) ? LightLaneDifficulty.tierSpeed(this._locked) : LightLaneDifficulty.targetSpeed(z));
     }
 
+    // The runner's speed there: the test mode's fixed one when set (the times of a flight, of the test bonuses).
+    _runSpeedAt(z) {
+        return (((this._fixedSpeed !== null) && (this._fixedSpeed > 0)) ? this._fixedSpeed : this._speedAt(z));
+    }
+
     // A bike's speed as a share of the runner's there: ENEMY_SPEED over the runner's speed (the test mode's fixed one).
     _bikeShare(z) {
         return (LightLaneTuning.ENEMY_SPEED / ((this._fixedSpeed !== null) ? Math.max(this._fixedSpeed, LightLaneTuning.ENEMY_SPEED) : this._speedAt(z)));
@@ -482,8 +487,7 @@ class LightLaneTrackGenerator {
     // The distance to the next bonus (§ 7.1); the test mode's bonus type: BONUS_TEST_EVERY seconds of run.
     _bonusStep(tier) {
         if (this._bonusType !== null) {
-            const speed = (((this._fixedSpeed !== null) && (this._fixedSpeed > 0)) ? this._fixedSpeed : this._speedAt(this._nextRowZ));
-            return (LightLaneTuning.BONUS_TEST_EVERY * speed);
+            return (LightLaneTuning.BONUS_TEST_EVERY * this._runSpeedAt(this._nextRowZ));
         }
         let range = LightLaneTuning.BONUS_EVERY[0];
         for (const every of LightLaneTuning.BONUS_EVERY) {
@@ -1114,12 +1118,12 @@ class LightLaneTrackGenerator {
         const weights = LightLaneTrackGenerator.BONUS_WEIGHTS;
         let total     = 0;
         for (let i = 0; i < types.length; i++) {
-            total += (((types[i] === this._lastBonus) || (noFlight && (types[i] === flight))) ? 0 : weights[i]);
+            total += ((this._bonusBarred(types[i], noFlight)) ? 0 : weights[i]);
         }
         let draw = (this._random.next() * total);
         let pick = null;
         for (let i = 0; i < types.length; i++) {
-            if ((types[i] === this._lastBonus) || (noFlight && (types[i] === flight))) {
+            if (this._bonusBarred(types[i], noFlight)) {
                 continue;
             }
             pick  = types[i];
@@ -1130,6 +1134,11 @@ class LightLaneTrackGenerator {
         }
 
         return pick;
+    }
+
+    // Not drawn: the last bonus laid, or a flight where it cannot be flown.
+    _bonusBarred(type, noFlight) {
+        return ((type === this._lastBonus) || (noFlight && (type === LightLaneTrackGenerator.FLIGHT)));
     }
 
     // Halfway to the next row, on a lane of the row without an element (lane 0 first, then the nearest the centre);
@@ -1155,7 +1164,7 @@ class LightLaneTrackGenerator {
     // A flight at z (§ 7.1): in a section of 3 lanes that does not end within FLIGHT_CLEAR × the target speed, out of
     // a Sentinel's bridled stretch and the FLIGHT_CLEAR before it (the sections and passes planned that far).
     _flightAllowed(z) {
-        const clear = (LightLaneTuning.FLIGHT_CLEAR * this._speedAt(z));
+        const clear = (LightLaneTuning.FLIGHT_CLEAR * this._runSpeedAt(z));
         this._planSections(z + clear);
         const section = this.sectionAt(z);
         if ((section === null) || (section.lanes !== LightLaneTuning.LANES_3.length) || (section.to < (z + clear))) {
@@ -1174,7 +1183,7 @@ class LightLaneTrackGenerator {
     // A flight's line of coins in the air over its lane, and its record: its landing kept clear of any element, its
     // stretch of any enemy's meeting (§ 7.1).
     _layFlight(lane, z) {
-        const speed  = this._speedAt(z);
+        const speed  = this._runSpeedAt(z);
         const flight = ((this._spareFlights.length > 0) ? this._spareFlights.pop() : {});
         flight.z        = z;
         flight.landFrom = (z + (LightLaneTuning.FLIGHT_LANDING[0] * speed));
@@ -1395,5 +1404,16 @@ LightLaneTrackGenerator.CELL_STATE     = Object.freeze({
     gap:    LightLaneOccupancy.GAP,
 });
 // The saved fields (LightLaneSaveFields): those copyFrom copies, its random sources, entities, lists and records apart.
-LightLaneTrackGenerator.SAVED = Object.freeze(['serial', 'start', 'locked', 'fixedSpeed', 'fiveForced', 'nextRowZ', 'lastRowZ',
-    'nextBonusZ', 'lastBonus', 'nextSentinelZ', 'bonusType']);
+LightLaneTrackGenerator.SAVED = Object.freeze([
+    'serial',
+    'start',
+    'locked',
+    'fixedSpeed',
+    'fiveForced',
+    'nextRowZ',
+    'lastRowZ',
+    'nextBonusZ',
+    'lastBonus',
+    'nextSentinelZ',
+    'bonusType'
+]);

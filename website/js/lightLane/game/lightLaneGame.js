@@ -8,9 +8,7 @@
  * The test mode (LightLaneTestMode, local host only) imposes the start tier and the scripted orders; with `pilot`, the
  * robot (LightLaneRobot) gives the orders.
  *
- * Continue (plan step 12c): the run is kept (LightLaneRunSave) on each pause, a hidden page included, and dropped when
- * it ends (death, quit, restart, a new run); a run kept is read back instead of a new one, then the countdown of a
- * resume. Nothing is kept, dropped or read back under the test mode (its options are not kept).
+ * Continue: the run is kept (LightLaneRunSave) on each pause and dropped when it ends; never under the test mode.
  */
 class LightLaneGame {
     /**
@@ -40,6 +38,7 @@ class LightLaneGame {
         this._overPending     = false;   // the run is over, its score being saved
         this._passed          = 0;       // the gallery's items passed this run, as last handed to the gallery
         this._banked          = 0;       // the run's coins already paid into the wallet
+        this._ended           = false;   // the run's death seen: its coins paid in, the run kept dropped
         this._animateCallback = (timestamp) => this._guard(this._animate, timestamp);
         this._onVisibility    = () => this._guard(this._visibilityChanged);
     }
@@ -64,7 +63,7 @@ class LightLaneGame {
         if (!this._running) {
             return;
         }
-        this._dropSaved();
+        this._clearRun();
         this._teardown();
         this._navigator.endGame();
     }
@@ -98,7 +97,7 @@ class LightLaneGame {
 
     _newRun() {
         const test = this._testMode;
-        this._dropSaved();
+        this._clearRun();
         this._simulation.newRun({
             tier:   (test.getTier() ?? 0),
             seed:   (test.getSeed() ?? LightLaneRandom.freshSeed()),
@@ -110,6 +109,7 @@ class LightLaneGame {
         this._overPending = false;
         this._passed      = 0;
         this._banked      = 0;
+        this._ended       = false;
         this._presentation.newRun();
         this._sampler.restart();
         if (this._robot !== null) {
@@ -119,21 +119,18 @@ class LightLaneGame {
     }
 
     /**
-     * A run kept read back (Continue): its coins already banked, its gallery's items as they were passed; the
-     * countdown of a resume.
-     *
-     * @param {{state: object, banked: int}} saved
-     * @returns {boolean} false when it cannot be read, a damaged record included (the run kept is dropped: a new run
-     *          follows and puts the simulation back to a start)
+     * @param {{state: object, banked: int}} saved - the run kept (Continue), then the countdown of a resume
+     * @returns {boolean} false when it cannot be read (it is dropped; a new run follows)
      */
     _resumeRun(saved) {
-        if (this._testMode.isActive() || !LightLaneGame._load(this._simulation, saved.state)) {
-            this._dropSaved();
+        if (this._testMode.isActive() || !LightLaneGame._readRun(this._simulation, saved.state)) {
+            this._clearRun();
             return false;
         }
         this._overPending = false;
         this._passed      = this._simulation.getPassed();
         this._banked      = saved.banked;
+        this._ended       = false;
         this._presentation.resumeRun();
         this._sampler.restart();
         this._simulation.resume();
@@ -142,23 +139,38 @@ class LightLaneGame {
         return true;
     }
 
-    static _load(simulation, state) {
+    static _readRun(simulation, state) {
         try {
-            return simulation.loadState(state);
+            return simulation.readState(state);
         } catch (error) {
             console.warn('LightLaneGame - the run kept could not be read: ' + error.message);
             return false;
         }
     }
 
-    // The run kept for Continue, written after the coins are banked (they are not paid in twice when it is read back).
-    _keepRun() {
-        if (!this._testMode.isActive()) {
-            lightLaneRunSave.save(this._simulation.saveState(), this._banked);
+    // The run kept for Continue, written after the coins are banked (they are not paid in twice when it is read back);
+    // none before a new run's countdown is over.
+    _saveRun() {
+        const simulation = this._simulation;
+        if (this._testMode.isActive() || ((simulation.getState() === LightLaneSimulation.COUNTDOWN) && simulation.isNewRun())) {
+            return;
         }
+        lightLaneRunSave.save(simulation.writeState(), this._banked);
     }
 
-    _dropSaved() {
+    // The death, from its first frame: the coins paid in and the run kept dropped at once (a page hidden or closed
+    // while the runner falls never reaches the game over).
+    _endRun() {
+        const state = this._simulation.getState();
+        if (this._ended || ((state !== LightLaneSimulation.DYING) && (state !== LightLaneSimulation.GAME_OVER))) {
+            return;
+        }
+        this._ended = true;
+        this._bank();
+        this._clearRun();
+    }
+
+    _clearRun() {
         if (!this._testMode.isActive()) {
             lightLaneRunSave.clear();
         }
@@ -209,7 +221,7 @@ class LightLaneGame {
     _enterPause() {
         // Paid in now, and the run kept: a page closed while paused keeps them.
         this._bank();
-        this._keepRun();
+        this._saveRun();
         this._paused       = true;
         this._pauseWasDown = true;
         this._pauseAtRoot  = false;
@@ -266,8 +278,6 @@ class LightLaneGame {
     // The run into the 10 best scores (if it enters them), then the modal with its rank (gameplay § 12).
     _gameOver() {
         this._unlockGallery(true);
-        this._bank();
-        this._dropSaved();
         const simulation = this._simulation;
         const run        = {
             score:    simulation.getScore().getScore(),
@@ -282,11 +292,11 @@ class LightLaneGame {
         saved.then((entry) => this._guard(this._showGameOver, {run: run, entry: entry}));
     }
 
-    // The run's coins not paid into the wallet yet (gameplay § 12, user decision): at any end of the run (game over,
+    // The run's coins not paid into the wallet yet (gameplay § 12): at any end of the run (game over,
     // restart, quit, an error), and on a pause.
     _bank() {
-        const coins  = this._simulation.getScore().getCoins();
-        const due    = (coins - this._banked);
+        const coins = this._simulation.getScore().getCoins();
+        const due   = (coins - this._banked);
         this._banked = coins;
         lightLaneWallet.add(due);
     }
@@ -379,6 +389,7 @@ class LightLaneGame {
         }
         const resuming = ((simulation.getState() === LightLaneSimulation.COUNTDOWN) && !simulation.isNewRun());
         simulation.advance(dt, this._orders);
+        this._endRun();
         this._unlockGallery();
         this._presentation.present(dt, resuming, (this._overModal !== null));
         if ((simulation.getState() === LightLaneSimulation.GAME_OVER) && !this._overPending && (this._overModal === null)) {
@@ -404,6 +415,8 @@ class LightLaneGame {
             method.call(this, argument);
         } catch (error) {
             console.error(error);
+            // Read back, the run kept could fail again.
+            this._clearRun();
             // The menus come back with the error even if the teardown fails too.
             try {
                 this._teardown();

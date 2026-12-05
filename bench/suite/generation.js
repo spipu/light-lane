@@ -92,13 +92,18 @@ function run() {
         }
         if (tier >= 6) {
             c.check('tier ' + tier + ': bridled for the Sentinel: its patterns only, no section end', ((stats.bridled > 0) && (stats.badBridled === 0) && (stats.endInBridle === 0)), stats.bridled + ' rows, ' + stats.badBridled + ' wrong, ' + stats.endInBridle + ' ends inside');
-            c.check('tier ' + tier + ': each pass bridled as long as its attacks, ' + Tuning.SENTINEL_SPACING + ' m ± ' + (Tuning.SENTINEL_SPACING_JITTER * 100) + ' % of plain track between two',
-                ((stats.passes > 1) && (stats.badBridle === 0) && (stats.badSpacing === 0)), stats.passes + ' passes, ' + stats.badBridle + ' bridled wrong, ' + stats.badSpacing + ' spaced wrong');
+            c.check(
+                'tier ' + tier + ': each pass bridled as long as its attacks, ' + Tuning.SENTINEL_SPACING + ' m ± ' + (Tuning.SENTINEL_SPACING_JITTER * 100) + ' % of plain track between two',
+                ((stats.passes > 1) && (stats.badBridle === 0) && (stats.badSpacing === 0)),
+                stats.passes + ' passes, ' + stats.badBridle + ' bridled wrong, ' + stats.badSpacing + ' spaced wrong'
+            );
         }
         if (tier >= 1) {
-            c.check('tier ' + tier + ': flights only where one can be flown, their line of coins, nothing on their landing, no enemy met over them',
+            c.check(
+                'tier ' + tier + ': flights only where one can be flown, their line of coins, nothing on their landing, no enemy met over them',
                 ((stats.flights > 0) && (stats.badFlights === 0) && (stats.flightLines === stats.flights) && (stats.inLanding === 0) && (stats.enemiesInFlight === 0)),
-                stats.flights + ' flights, ' + stats.badFlights + ' misplaced, ' + stats.flightLines + ' lines, ' + stats.inLanding + ' on a landing, ' + stats.enemiesInFlight + ' enemies');
+                stats.flights + ' flights, ' + stats.badFlights + ' misplaced, ' + stats.flightLines + ' lines, ' + stats.inLanding + ' on a landing, ' + stats.enemiesInFlight + ' enemies'
+            );
         }
         const chi = chiSquare(stats.observed, stats.expected);
         c.check('tier ' + tier + ': pattern frequencies as offered (chi-square, p > 0.01)', (chi.p > 0.01), 'chi² ' + chi.chi2.toFixed(1) + ', df ' + chi.df + ', p ' + chi.p.toFixed(3));

@@ -1,11 +1,7 @@
 /**
- * The run under way, kept for Continue (plan step 12c, user decisions): in the `run` store of the lightlane database
- * ({id, key: 'run', format, state, banked, date}), one record at most (cleared by emptying the store), and mirrored in
- * memory (the main menu asks without waiting whether there is one). Written on each pause of the run (a hidden page
- * included: the one reliable moment on a phone, a closed app does not always say so), cleared when the run ends (death,
- * quit, restart, a new run). A record of another format (LightLaneSimulation.SAVE_FORMAT) is dropped at load without a
- * word. Writes are chained: one at a time, in the order asked. Without storage (a private window), it is kept in memory
- * for the session only.
+ * The run under way kept for Continue: one record of the `run` store ({id, key: 'run', format, state, banked, date}),
+ * mirrored in memory for the main menu; one of another format (LightLaneSimulation.SAVE_FORMAT) dropped at load. Writes
+ * chained in the order asked; without storage, kept for the session only.
  */
 class LightLaneRunSave {
     constructor() {
@@ -39,7 +35,7 @@ class LightLaneRunSave {
             this.clear();
             return;
         }
-        this._saved = {state: record.state, banked: (Number.isInteger(record.banked) ? record.banked : 0)};
+        this._saved = {state: record.state, banked: ((Number.isInteger(record.banked)) ? record.banked : 0)};
     }
 
     /**
@@ -50,7 +46,7 @@ class LightLaneRunSave {
     }
 
     /**
-     * @returns {{state: object, banked: int}|null} the run kept (its state as LightLaneSimulation.saveState() wrote it,
+     * @returns {{state: object, banked: int}|null} the run kept (its state as LightLaneSimulation.writeState() wrote it,
      *          the coins of it already paid into the wallet), null without any
      */
     get() {
@@ -58,13 +54,13 @@ class LightLaneRunSave {
     }
 
     /**
-     * @param {object} state  - LightLaneSimulation.saveState()
+     * @param {object} state  - LightLaneSimulation.writeState()
      * @param {int}    banked - the run's coins already paid into the wallet
      * @returns {Promise<void>} once written (a write that fails is told in the console; the session keeps it)
      */
     save(state, banked) {
+        const record = {key: LightLaneRunSave.KEY, format: state.format, state: state, banked: banked, date: new Date().toISOString()};
         this._saved   = {state: state, banked: banked};
-        const record  = {key: LightLaneRunSave.KEY, format: state.format, state: state, banked: banked, date: new Date().toISOString()};
         this._writing = this._writing.then(() => this._write(record));
 
         return this._writing;
