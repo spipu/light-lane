@@ -7,7 +7,34 @@ the runs and the run under way (Continue, after the app was left or closed) are 
 
 **Play it: [light-lane.spipu.net](https://light-lane.spipu.net/)**
 
+![The main menu](doc/menu.jpg)
+
 Built on the Spipu3D engine and the PWA core of [3d-engine](https://github.com/spipu/3d-engine), copied as they are.
+
+## Gameplay
+
+<p align="center">
+  <img src="doc/run.jpg" alt="A run: a gate, a hurdle and a motorbike leaving its light trail" width="32%">
+  <img src="doc/power-up.jpg" alt="The magnet on: its green ring under the runner and its gauge" width="32%">
+  <img src="doc/sentinel.jpg" alt="The Sentinel and a high sweep to slide under" width="32%">
+</p>
+
+- **Run** — the track never ends and gets faster and harder, tier after tier; a run lasts until the runner dies.
+- **Moves** — left and right change lane, up jumps, down slides (in the air: drops at once); on a touch screen, swipe in
+  the same directions; keyboard and gamepad too. Escape, Start or the pause button pauses the run.
+- **Colours** — cyan helps, amber warns, orange trips, red is fatal.
+- **Obstacles** — jump the hurdles, slide under the gates, change lane in front of the blocks, jump over the gaps; outer
+  lanes that turn red end in the void.
+- **Hits** — head-on ends the run; from the side the runner stumbles, and a second stumble within 5 seconds ends it.
+- **Motorbikes** — they come down the lanes, some switching lane; further on they leave a deadly light trail.
+- **The Sentinel** — a flying arch that passes now and then and attacks: a red strike on the runner's lane (change
+  lane), or an orange sweep across the lanes (jump a low one, slide under a high one); more attacks the further you go.
+- **Coins and power-ups** — coins add to the score and to a total kept across the runs; power-ups last a few seconds
+  and stack: double score (coins count twice), magnet, shield (one hit taken), jump boots, flight.
+- **Scores** — one point per metre, five per coin; the 10 best runs are kept, and a gallery unlocks what the runs have
+  passed.
+- **Continue** — a run paused, or left when the app is closed, is kept: the main menu offers to take it up again where
+  it stopped, after a 3, 2, 1.
 
 ## Test locally
 
@@ -57,6 +84,7 @@ node bench/run.js --suite runner   # one suite
 
 ```
 bench/                 Checks run in Node (bench/run.js and its suites)
+doc/                   Screenshots shown in this README
 website/               The application, served as it is
 ├── assets/lightLane/  Models and textures of the game
 ├── css/               Shell, menu structure of the PWA core, the game's theme (lightLane.css)

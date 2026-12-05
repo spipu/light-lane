@@ -314,11 +314,14 @@ LightLaneTuning.SENTINEL_FIRST_AFTER    = 150;
 LightLaneTuning.SENTINEL_SPACING        = 750;
 LightLaneTuning.SENTINEL_SPACING_JITTER = 0.05;
 // Its pass: ARRIVE from behind and above (SENTINEL_FROM [y, z behind the runner]) to SENTINEL_AT [y, z ahead]; PRESENT,
-// bobbing SENTINEL_BOB m at SENTINEL_BOB_HZ, following the runner's lane at rate SENTINEL_FOLLOW; LEAVE ahead and up by
-// SENTINEL_LEAVE [y, z].
+// bobbing SENTINEL_BOB m at SENTINEL_BOB_HZ, following the runner's lane at rate SENTINEL_FOLLOW; LEAVE ahead and up,
+// speeding up: SENTINEL_LEAVE [y, z] further at SENTINEL_LEAVE_TURN, then on, climbing SENTINEL_LEAVE_RISE more by
+// SENTINEL_LEAVE_TIME (towards the sky), when it is gone.
 LightLaneTuning.SENTINEL_ARRIVE      = 2.0;
 LightLaneTuning.SENTINEL_PRESENT     = 8.0;
-LightLaneTuning.SENTINEL_LEAVE_TIME  = 1.5;
+LightLaneTuning.SENTINEL_LEAVE_TURN  = 1.5;
+LightLaneTuning.SENTINEL_LEAVE_TIME  = 2.5;
+LightLaneTuning.SENTINEL_LEAVE_RISE  = 40;
 LightLaneTuning.SENTINEL_FROM        = Object.freeze([12, -6]);
 LightLaneTuning.SENTINEL_AT          = Object.freeze([4.0, 34]);
 LightLaneTuning.SENTINEL_LEAVE       = Object.freeze([10, 60]);
@@ -360,13 +363,13 @@ LightLaneTuning.STRIKE_BEAM          = Object.freeze([1.6, 6.0, 22]);
 // The mark's and the ray's see-through (art § 5.2).
 LightLaneTuning.STRIKE_MARK_ALPHA    = 0.6;
 LightLaneTuning.SWEEP_ALPHA          = 0.5;
-// Sweep (§ 7.3): a frame SWEEP_AHEAD of the runner for SWEEP_WARN (its line on the way through blinking at SWEEP_BLINK_HZ:
-// the top one over a low ray, the bottom one under a high ray), then a ray coming at SWEEP_SPEED relative, gone
-// SWEEP_PAST behind the runner; its box [y0, y1] low or high, SWEEP_DEPTH thick; drawn [y0, y1] by SWEEP_DRAWN,
-// SWEEP_THICK thick, SWEEP_WIDTH [3 lanes, 5 lanes] wide.
+// Sweep (§ 7.3): its ray shown SWEEP_AHEAD of the runner for SWEEP_WARN (its light 1 / SWEEP_WARN_DIM at WARN_BLINK_HZ),
+// then coming at SWEEP_SPEED relative, gone SWEEP_PAST behind the runner; its edge on the way through (the top one over
+// a low ray, the bottom one under a high ray) blinking at WARN_BLINK_HZ all along; its box [y0, y1] low or high,
+// SWEEP_DEPTH thick; drawn [y0, y1] by SWEEP_DRAWN, SWEEP_THICK thick, SWEEP_WIDTH [3 lanes, 5 lanes] wide.
 LightLaneTuning.SWEEP_AHEAD          = 26;
 LightLaneTuning.SWEEP_WARN           = 0.9;
-LightLaneTuning.SWEEP_BLINK_HZ       = 4;
+LightLaneTuning.SWEEP_WARN_DIM       = 0.6;
 LightLaneTuning.SWEEP_SPEED          = 22;
 LightLaneTuning.SWEEP_PAST           = 2;
 LightLaneTuning.SWEEP_BOX            = Object.freeze({low: Object.freeze([0.20, 0.60]), high: Object.freeze([1.35, 1.65])});

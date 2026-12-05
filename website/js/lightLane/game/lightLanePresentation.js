@@ -101,9 +101,8 @@ class LightLanePresentation {
             ship:  LightLanePresentation.instance(this._id(LightLaneModels.SENTINEL)),
             mark:  LightLanePresentation.instance(this._id(LightLaneModels.STRIKE_MARK + 1)),
             beam:  LightLanePresentation.instance(this._id(LightLaneModels.STRIKE_BEAM)),
-            frame: LightLanePresentation.instance(this._id(LightLaneModels.sweepCode(true, 0, LightLanePresentation.LOW))),
             line:  LightLanePresentation.instance(this._id(LightLaneModels.sweepLineCode(0, LightLanePresentation.LOW))),
-            ray:   LightLanePresentation.instance(this._id(LightLaneModels.sweepCode(false, 0, LightLanePresentation.LOW))),
+            ray:   LightLanePresentation.instance(this._id(LightLaneModels.sweepCode(0, LightLanePresentation.LOW))),
         };
         this._sentinel.mark.setRenderDepthBias(LightLaneTuning.FLOOR_DEPTH_BIAS);
         this._ring = LightLanePresentation.instance(this._id(LightLaneModels.MAGNET_RING));
@@ -582,7 +581,7 @@ class LightLanePresentation {
         const length = LightLaneTuning.TILE_LENGTH;
         const first  = Math.floor((z - LightLaneTuning.TRACK_BEHIND) / length);
         const last   = Math.floor((z + LightLaneTuning.TRACK_AHEAD) / length);
-        const blink  = ((Math.floor(this._time * LightLaneTuning.WARN_BLINK_HZ * 2) % 2) === 0);
+        const blink  = this._warnLit();
         for (let row = first; row <= last; row++) {
             const slot = this._rows[((row % this._rows.length) + this._rows.length) % this._rows.length];
             if (slot.row !== row) {
@@ -705,7 +704,7 @@ class LightLanePresentation {
         const frame   = ++this._frame;
         const runTime = this._simulation.getRunTime();
         const z       = this._simulation.getZ();
-        const blink   = ((Math.floor(this._time * LightLaneTuning.WARN_BLINK_HZ * 2) % 2) === 0);
+        const blink   = this._warnLit();
         this._releaseTrails();
         for (const entity of this._simulation.getTrack().getActive()) {
             let code = LightLaneModels.obstacleCode(entity, blink);
@@ -874,7 +873,7 @@ class LightLanePresentation {
     }
 
     // The Sentinel over the track (gameplay § 7.1) and its attack under way: a strike's mark (growing, blinking at the
-    // end), its column, its fading trace; a sweep's frame (blinking), then its ray. Before the runner, who keeps running.
+    // end), its column, its fading trace; a sweep's ray, announced, then coming. Before the runner, who keeps running.
     _drawSentinel() {
         const sentinel = this._simulation.getSentinel();
         if (!sentinel.isActive()) {
@@ -926,25 +925,30 @@ class LightLanePresentation {
         this._engine.drawInstance(views.mark);
     }
 
+    // A sweep: its ray full from its warning on, its light dimmed every other half period while announced; its edge on
+    // the way through blinking with the track's warning edges, all along.
     _drawSweep(sentinel, attack, t, z) {
-        const views  = this._sentinel;
-        const height = LightLaneSentinel.HEIGHT[attack];
-        const wide   = ((this._simulation.laneExists(LightLaneTrackGenerator.OUTER)) ? 1 : 0);
-        if (t < LightLaneTuning.SWEEP_WARN) {
-            // The frame steady, its line on the way through blinking.
-            views.frame.setObject(this._id(LightLaneModels.sweepCode(true, wide, height)));
-            views.frame.placeAt(0, -LightLaneTuning.TILE_THICKNESS, (z + LightLaneTuning.SWEEP_AHEAD));
-            this._engine.drawInstance(views.frame);
-            if ((Math.floor(t * LightLaneTuning.SWEEP_BLINK_HZ * 2) % 2) === 0) {
-                views.line.setObject(this._id(LightLaneModels.sweepLineCode(wide, height)));
-                views.line.placeAt(0, -LightLaneTuning.TILE_THICKNESS, (z + LightLaneTuning.SWEEP_AHEAD));
-                this._engine.drawInstance(views.line);
-            }
+        const views   = this._sentinel;
+        const height  = LightLaneSentinel.HEIGHT[attack];
+        const wide    = ((this._simulation.laneExists(LightLaneTrackGenerator.OUTER)) ? 1 : 0);
+        const warning = (t < LightLaneTuning.SWEEP_WARN);
+        const lit     = this._warnLit();
+        const at      = (z + ((warning) ? LightLaneTuning.SWEEP_AHEAD : sentinel.getSweepAhead()));
+        views.ray.setObject(this._id(LightLaneModels.sweepCode(wide, height)));
+        views.ray.setRenderLight((warning && !lit) ? LightLaneTuning.SWEEP_WARN_DIM : 1);
+        views.ray.placeAt(0, -LightLaneTuning.TILE_THICKNESS, at);
+        this._engine.drawInstance(views.ray);
+        if (!lit) {
             return;
         }
-        views.ray.setObject(this._id(LightLaneModels.sweepCode(false, wide, height)));
-        views.ray.placeAt(0, -LightLaneTuning.TILE_THICKNESS, (z + sentinel.getSweepAhead()));
-        this._engine.drawInstance(views.ray);
+        views.line.setObject(this._id(LightLaneModels.sweepLineCode(wide, height)));
+        views.line.placeAt(0, -LightLaneTuning.TILE_THICKNESS, at);
+        this._engine.drawInstance(views.line);
+    }
+
+    // The warning blink's lit half (WARN_BLINK_HZ, on the presentation's clock): the track's warning edges, a sweep's edge.
+    _warnLit() {
+        return ((Math.floor(this._time * LightLaneTuning.WARN_BLINK_HZ * 2) % 2) === 0);
     }
 
     // The magnet's ring under the runner while the magnet shows (art § 5.2): by its level (fades, blink).

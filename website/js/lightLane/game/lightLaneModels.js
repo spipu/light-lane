@@ -59,13 +59,12 @@ class LightLaneModels {
             LightLaneModels._load(LightLaneModels.STRIKE_MARK + (i + 1), LightLaneModels._strikeMark(width));
         });
         LightLaneModels._load(LightLaneModels.STRIKE_BEAM, LightLaneModels._strikeBeam());
-        // A sweep's warning: its frame, steady, and apart the line on the way through, which blinks.
+        // A sweep: its ray, and apart its edge on the way through, which blinks.
         LightLaneTuning.SWEEP_WIDTH.forEach((width, i) => {
             for (const height of Object.keys(LightLaneTuning.SWEEP_DRAWN)) {
                 const drawn = LightLaneTuning.SWEEP_DRAWN[height];
-                LightLaneModels._load(LightLaneModels.sweepCode(true, i, height), LightLaneModels._sweepFrame(width, drawn, height));
                 LightLaneModels._load(LightLaneModels.sweepLineCode(i, height), LightLaneModels._sweepLine(width, drawn, height));
-                LightLaneModels._load(LightLaneModels.sweepCode(false, i, height), LightLaneModels._sweepRay(width, drawn));
+                LightLaneModels._load(LightLaneModels.sweepCode(i, height), LightLaneModels._sweepRay(width, drawn, height));
             }
         });
         // The obstacles: one size of lines at any distance (user request: no sudden change as they come near; the
@@ -245,19 +244,18 @@ class LightLaneModels {
     }
 
     /**
-     * @param {boolean} warning - the frame that announces it, else the ray
-     * @param {int}     wide    - 0: 3 lanes, 1: 5 lanes
-     * @param {string}  height  - 'low' or 'high' (SWEEP_DRAWN key)
-     * @returns {string} the code of a sweep's object
+     * @param {int}    wide   - 0: 3 lanes, 1: 5 lanes
+     * @param {string} height - 'low' or 'high' (SWEEP_DRAWN key)
+     * @returns {string} the code of a sweep's ray
      */
-    static sweepCode(warning, wide, height) {
-        return (((warning) ? LightLaneModels.SWEEP_WARN : LightLaneModels.SWEEP) + LightLaneModels.SWEEP_LANES[wide] + height);
+    static sweepCode(wide, height) {
+        return (LightLaneModels.SWEEP + LightLaneModels.SWEEP_LANES[wide] + height);
     }
 
     /**
      * @param {int}    wide   - 0: 3 lanes, 1: 5 lanes
      * @param {string} height - 'low' or 'high' (SWEEP_DRAWN key)
-     * @returns {string} the code of a sweep warning's line on the way through (blinking)
+     * @returns {string} the code of a sweep's edge on the way through (blinking)
      */
     static sweepLineCode(wide, height) {
         return (LightLaneModels.SWEEP_LINE + LightLaneModels.SWEEP_LANES[wide] + height);
@@ -984,29 +982,15 @@ class LightLaneModels {
         return b.data();
     }
 
-    // A sweep's warning frame (art § 5.2): WARN lines around `width` × [y0, y1], in the plane z = 0, but the one on the
-    // way through (_sweepLine, apart: it blinks).
-    static _sweepFrame(width, [y0, y1], height) {
-        const w      = (width / 2);
-        const h      = LightLaneTuning.TILE_THICKNESS;
-        const line   = LightLaneTuning.LINE_SIZE;
-        const rgb    = LightLaneTuning.COLOR.WARN;
-        const steady = ((height === LightLaneModels.SWEEP_LOW) ? y0 : y1);
-        const b      = new LightLaneObjectBuilder();
-        b.bar([-w, (h + steady), 0], [w, (h + steady), 0], line, rgb, [0, 0, -1]);
-        b.bar([-w, (h + y0), 0], [-w, (h + y1), 0], line, rgb, [0, 0, -1]);
-        b.bar([w, (h + y0), 0], [w, (h + y1), 0], line, rgb, [0, 0, -1]);
-
-        return b.data();
-    }
-
-    // A sweep warning's line on the way through: over a low ray its top one (jump), under a high ray its
-    // bottom one (slide); WARN, in the plane z = 0.
+    // A sweep's edge on the way through: over a low ray its top one (jump), under a high ray its bottom one (slide);
+    // WARN, on the ray's front face.
     static _sweepLine(width, [y0, y1], height) {
-        const w = (width / 2);
-        const y = (LightLaneTuning.TILE_THICKNESS + ((height === LightLaneModels.SWEEP_LOW) ? y1 : y0));
-        const b = new LightLaneObjectBuilder();
-        b.bar([-w, y, 0], [w, y, 0], LightLaneTuning.LINE_SIZE, LightLaneTuning.COLOR.WARN, [0, 0, -1]);
+        const w   = (width / 2);
+        const low = (height === LightLaneModels.SWEEP_LOW);
+        const y   = (LightLaneTuning.TILE_THICKNESS + ((low) ? y1 : y0));
+        const d   = (LightLaneTuning.SWEEP_THICK / 2);
+        const b   = new LightLaneObjectBuilder();
+        b.bar([-w, y, -d], [w, y, -d], LightLaneTuning.LINE_SIZE, LightLaneTuning.COLOR.WARN, [0, ((low) ? 1 : -1), -1]);
 
         return b.data();
     }
@@ -1103,20 +1087,21 @@ class LightLaneModels {
         return b.data();
     }
 
-    // A sweep's ray (art § 5.2): a sheet `width` × [y0, y1], SWEEP_THICK deep, DANGER, see-through and additive; its top
-    // and bottom edges in glowing DANGER lines.
-    static _sweepRay(width, [y0, y1]) {
+    // A sweep's ray (art § 5.2): a sheet `width` × [y0, y1], SWEEP_THICK deep, DANGER, see-through and additive; its edge
+    // the runner cannot pass in a glowing DANGER line (the other one, apart, blinks: _sweepLine).
+    static _sweepRay(width, [y0, y1], height) {
         const w      = (width / 2);
         const h      = LightLaneTuning.TILE_THICKNESS;
         const d      = (LightLaneTuning.SWEEP_THICK / 2);
         const rgb    = LightLaneTuning.COLOR.DANGER;
         const sheet  = [...rgb, LightLaneTuning.SWEEP_ALPHA];
         const inside = [0, (h + ((y0 + y1) / 2)), 0];
+        const low    = (height === LightLaneModels.SWEEP_LOW);
+        const edge   = (h + ((low) ? y0 : y1));
         const b      = new LightLaneObjectBuilder();
         b.facing([[-w, (h + y0), -d], [w, (h + y0), -d], [w, (h + y1), -d], [-w, (h + y1), -d]], inside, sheet, true, true);
         b.facing([[-w, (h + y1), -d], [w, (h + y1), -d], [w, (h + y1), d], [-w, (h + y1), d]], inside, sheet, true, true);
-        b.bar([-w, (h + y0), -d], [w, (h + y0), -d], LightLaneTuning.LINE_SIZE, rgb, [0, -1, -1]);
-        b.bar([-w, (h + y1), -d], [w, (h + y1), -d], LightLaneTuning.LINE_SIZE, rgb, [0, 1, -1]);
+        b.bar([-w, edge, -d], [w, edge, -d], LightLaneTuning.LINE_SIZE, rgb, [0, ((low) ? -1 : 1), -1]);
 
         return b.data();
     }
@@ -1175,11 +1160,10 @@ LightLaneModels.SENTINEL_STRIKE = 'sentinelStrike';
 // A strike's mark, by its width step (1 to STRIKE_WIDTHS.length), and its column.
 LightLaneModels.STRIKE_MARK = 'strikeMark';
 LightLaneModels.STRIKE_BEAM = 'strikeBeam';
-// A sweep: its warning frame and its ray, by lanes (3, 5) and height.
-LightLaneModels.SWEEP_WARN = 'sweepWarn';
+// A sweep: its ray and its edge on the way through, by lanes (3, 5) and height.
 LightLaneModels.SWEEP      = 'sweep';
-LightLaneModels.SWEEP_LINE = 'sweepWarnLine';
-// The low sweep (SWEEP_DRAWN key): the line on the way through is its top one; the high one's, its bottom one.
+LightLaneModels.SWEEP_LINE = 'sweepLine';
+// The low sweep (SWEEP_DRAWN key): the edge on the way through is its top one; the high one's, its bottom one.
 LightLaneModels.SWEEP_LOW  = 'low';
 // The bonuses: their objects' prefix, their pictograms as polylines around the hexagon's centre (art § 5.2: ×2, the
 // U of a magnet, a shield's outline, a double chevron up, a winged arrow), m; the strips' width and their lift off the

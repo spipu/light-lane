@@ -5,9 +5,9 @@
  * presence lengthened as much), then leaves. One attack at a time:
  * - strike (red, deadly): the lane the runner is on (its lane of arrival in a lane change) is marked, then a column
  *   falls on it: deadly when the runner's box is within ±STRIKE_HALF_WIDTH of the lane's centre, whatever its height;
- * - sweep (orange, low or high): a frame announces it ahead, then a ray comes at SWEEP_SPEED relative: a stumble when it
- *   crosses the runner's box at its height (jump a low one, slide under a high one); its frame's line on the way through
- *   blinks (the presentation).
+ * - sweep (orange, low or high): its ray announced ahead, then coming at SWEEP_SPEED relative: a stumble when it
+ *   crosses the runner's box at its height (jump a low one, slide under a high one); its edge on the way through blinks
+ *   (the presentation).
  * Positions relative to the runner, who keeps running: the step reads the runner's z. Its own random source (seeded from
  * the run's) draws the attacks. No box of its own: nothing touches it. No allocation per step.
  */
@@ -233,7 +233,7 @@ class LightLaneSentinel {
         }
     }
 
-    // Where it flies (§ 7.1): an S-curve from behind and above, bobbing ahead over the runner's lane, away ahead and up.
+    // Where it flies (§ 7.1): an S-curve from behind and above, bobbing ahead over the runner's lane, away ahead, then up towards the sky.
     _place(dt, runnerX) {
         const [atY, atZ] = LightLaneTuning.SENTINEL_AT;
         if (this._phase === LightLaneSentinel.ARRIVE) {
@@ -252,9 +252,10 @@ class LightLaneSentinel {
             return;
         }
         if (this._phase === LightLaneSentinel.LEAVE) {
-            const s      = Math.min(1, (this._time / LightLaneTuning.SENTINEL_LEAVE_TIME));
+            const s      = (this._time / LightLaneTuning.SENTINEL_LEAVE_TURN);
+            const climb  = Math.max(0, (s - 1));
             const [y, z] = LightLaneTuning.SENTINEL_LEAVE;
-            this._y      = (atY + (y * s * s));
+            this._y      = (atY + (y * s * s) + (LightLaneTuning.SENTINEL_LEAVE_RISE * climb * climb));
             this._ahead  = (atZ + (z * s * s));
         }
     }
