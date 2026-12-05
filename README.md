@@ -37,8 +37,11 @@ node bench/run.js --suite runner   # one suite
 - `models` — the runner's model, the enemies and the Sentinel within their triangle budgets.
 - `queue` — an order that cannot run waits 0.20 s, the latest replaces the older.
 - `runner` — jump, slide, lane change, fall.
+- `runSave` — the run kept for Continue: kept, read at load, cleared, another format dropped (fake database and memory).
 - `robot` — a robot plays the real game with a human's latency on every tier: no death
   (`LIGHT_LANE_ROBOT_METERS=30000` for the full campaign).
+- `save` — a run saved then read back into another simulation plays on the same (tiers 2, 7, 21, a flight, the
+  Sentinel, the shield, the magnet, a jump, a slide); every field saved; another format refused.
 - `seed` — two runs with the same seed give the same track.
 - `sentinel` — the Sentinel's strike and sweeps: what each does, how each is dodged; one more attack every 10 000 m.
 - `scores` — the 10 best scores, ranks, ties, surplus, old records (fake database and memory).

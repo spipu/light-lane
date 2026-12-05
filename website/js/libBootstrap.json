@@ -1,5 +1,5 @@
 {
-    "version": "v0.0205",
+    "version": "v0.0207",
     "files": {
         "assets": [
             "/assets/lightLane/models/runner.bin",
@@ -174,7 +174,9 @@
             "/js/lightLane/lightLaneScores.js",
             "/js/lightLane/lightLaneGallery.js",
             "/js/lightLane/lightLaneWallet.js",
+            "/js/lightLane/lightLaneRunSave.js",
             "/js/lightLane/lightLaneTuning.js",
+            "/js/lightLane/game/lightLaneSaveFields.js",
             "/js/lightLane/game/lightLaneControls.js",
             "/js/lightLane/game/lightLaneTestMode.js",
             "/js/lightLane/game/lightLaneCommandSampler.js",

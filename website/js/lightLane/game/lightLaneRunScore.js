@@ -53,6 +53,23 @@ class LightLaneRunScore {
     }
 
     /**
+     * @returns {object} its saved state (step 12c)
+     */
+    writeState() {
+        return LightLaneSaveFields.write(this, LightLaneRunScore.SAVED);
+    }
+
+    /**
+     * @param {object} state - as writeState() wrote it
+     * @returns {LightLaneRunScore} this
+     */
+    readState(state) {
+        LightLaneSaveFields.read(this, LightLaneRunScore.SAVED, state);
+
+        return this;
+    }
+
+    /**
      * @returns {int} the score shown
      */
     getScore() {
@@ -63,3 +80,6 @@ class LightLaneRunScore {
         return this._coins;
     }
 }
+
+// The saved fields (LightLaneSaveFields): those copyFrom copies.
+LightLaneRunScore.SAVED = Object.freeze(['distancePoints', 'coinPoints', 'coins']);

@@ -4,8 +4,7 @@
  * - the Sentinel: its pass survived; the runner: GALLERY_RUNNER_DISTANCE run;
  * - LightLaneGallery without storage: unlock by mask, nothing twice, clear;
  * - with a store (a stand-in for AppDatabase): read at load, the record written ({item, date} keyed by the item), a write
- *   that fails leaves the item locked and a later call writes it; the base's upgrade from version 1 adds the gallery's
- *   store only.
+ *   that fails leaves the item locked and a later call writes it; the base's upgrades add each version's stores.
  */
 
 const fs   = require('fs');
@@ -108,8 +107,7 @@ async function run() {
     await stored.unlock(bit('bike'));
     c.check('store: a later call writes it', (stored.isUnlocked('bike') && store.records.has('bike')));
 
-    // The base's upgrades (tech § 6): from version 1 the gallery's and the wallet's stores, from version 2 the wallet's;
-    // from nothing, all four.
+    // The base's upgrades (tech § 6): each version adds its stores (gallery 2, wallet 3, run 4); from nothing, all five.
     const ctx = vm.createContext({Object, Array, Error, Promise});
     for (const file of ['js/webapp/appDatabaseSchema.js', 'js/webapp/appDatabaseUpgrade.js', 'js/lightLane/lightLaneDatabaseSchema.js']) {
         vm.runInContext(fs.readFileSync(path.join(WEBSITE_DIR, file), 'utf8'), ctx, {filename: file});
@@ -125,9 +123,10 @@ async function run() {
 
         return names.join(',');
     };
-    c.check('upgrade: from version 1, the gallery\'s and the wallet\'s stores', ((await created(1)) === 'gallery,wallet'), await created(1));
-    c.check('upgrade: from version 2, the wallet\'s store only', ((await created(2)) === 'wallet'), await created(2));
-    c.check('upgrade: from nothing, the four stores', ((await created(0)) === 'setting,score,gallery,wallet'), await created(0));
+    c.check('upgrade: from version 1, the gallery\'s, the wallet\'s and the run\'s stores', ((await created(1)) === 'gallery,wallet,run'), await created(1));
+    c.check('upgrade: from version 2, the wallet\'s and the run\'s stores', ((await created(2)) === 'wallet,run'), await created(2));
+    c.check('upgrade: from version 3, the run\'s store only', ((await created(3)) === 'run'), await created(3));
+    c.check('upgrade: from nothing, the five stores', ((await created(0)) === 'setting,score,gallery,wallet,run'), await created(0));
 
     return c.failures;
 }

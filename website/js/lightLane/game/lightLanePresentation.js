@@ -191,6 +191,23 @@ class LightLanePresentation {
     }
 
     /**
+     * A run read back (plan step 12c, Continue): as a new run, the camera on the runner, the track's instances taken
+     * again by the entities read back, the runner's lines and clip from its state (a jump, a slide, a flight) instead of
+     * the idle one; the countdown of a resume follows.
+     *
+     * @returns {LightLanePresentation} this
+     */
+    resumeRun() {
+        this.newRun();
+        const simulation = this._simulation;
+        this._chooseRunningClip(simulation.getRunner(), simulation.getSpeed(), 0);
+        this._events.length = 0;
+        this._runner.update(0, this._events);
+
+        return this;
+    }
+
+    /**
      * The screen, the engine and the HUD built again when the renderer setting changed (in the pause options): on the
      * first frame no menu covers.
      *

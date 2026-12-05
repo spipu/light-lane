@@ -44,8 +44,20 @@ class MainMenuScreen extends AbstractLightLaneMenuScreen {
         const {titleEl, listEl} = this._buildSimpleMenu('');
         this._addLogo(titleEl);
 
+        // Continue (plan step 12c): first, so selected, when a run is kept; Play then asks before dropping it.
+        const kept = this._navigator.canContinue();
+        if (kept) {
+            this._addListItem(listEl, appTranslator.get('menu.continue'), () => this._navigator.continueGame());
+        }
         this._addListItem(listEl, appTranslator.get('menu.play'), () => {
-            this._navigator.startGame();
+            if (!kept) {
+                this._navigator.startGame();
+                return;
+            }
+            new AppMenuModal(this._display).confirm(appTranslator.get('menu.playConfirm'), () => {
+                lightLaneRunSave.clear();
+                this._navigator.startGame();
+            }, null, null, true, appTranslator.get('menu.playLostDetail'));
         });
         this._addListItem(listEl, appTranslator.get('menu.bestScores'), () => {
             this._navigator.openBestScores();

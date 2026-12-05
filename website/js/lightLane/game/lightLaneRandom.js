@@ -57,6 +57,23 @@ class LightLaneRandom {
         return this;
     }
 
+    /**
+     * @returns {int} its point in its sequence (the saved run, step 12c)
+     */
+    writeState() {
+        return this._state;
+    }
+
+    /**
+     * @param {int} state - as writeState() wrote it
+     * @returns {LightLaneRandom} this
+     */
+    readState(state) {
+        this._state = (state >>> 0);
+
+        return this;
+    }
+
     // A seed for a new run.
     static freshSeed() {
         return (Date.now() >>> 0);

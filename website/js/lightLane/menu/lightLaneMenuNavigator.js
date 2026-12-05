@@ -28,11 +28,13 @@ class LightLaneMenuNavigator {
             .then(() => lightLaneScores.init(this._database))
             .then(() => lightLaneGallery.init(this._database).load())
             .then(() => lightLaneWallet.init(this._database).load())
+            .then(() => lightLaneRunSave.init(this._database).load())
             .then(() => true, (error) => {
                 console.warn('LightLaneMenuNavigator - storage unavailable: ' + error.message);
                 lightLaneScores.init(null);
                 lightLaneGallery.init(null);
                 lightLaneWallet.init(null);
+                lightLaneRunSave.init(null);
                 return false;
             })
             .then((storageReady) => {
@@ -49,13 +51,29 @@ class LightLaneMenuNavigator {
         return this;
     }
 
-    // The run replaces the menus (modelled on RacingMenuNavigator.startRace).
-    startGame() {
+    /**
+     * @returns {boolean} a run is kept to continue (plan step 12c; never under the test mode, which keeps none)
+     */
+    canContinue() {
+        return (!this._testMode.isActive() && lightLaneRunSave.has());
+    }
+
+    // The run kept read back (Continue).
+    continueGame() {
+        this.startGame(lightLaneRunSave.get());
+    }
+
+    /**
+     * The run replaces the menus (modelled on RacingMenuNavigator.startRace).
+     *
+     * @param {{state: object, banked: int}|null} saved - the run kept to read back, null for a new run
+     */
+    startGame(saved = null) {
         this._switchTo(null);
         // The run resets the loader: the gallery's objects go.
         LightLaneGalleryView.unload();
         this._display.destroy();
-        new LightLaneGame(this, this._testMode).start().catch((error) => {
+        new LightLaneGame(this, this._testMode).start(saved).catch((error) => {
             console.error(error);
             this.gameFailed(error);
         });

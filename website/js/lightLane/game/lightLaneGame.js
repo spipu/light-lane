@@ -7,6 +7,10 @@
  *
  * The test mode (LightLaneTestMode, local host only) imposes the start tier and the scripted orders; with `pilot`, the
  * robot (LightLaneRobot) gives the orders.
+ *
+ * Continue (plan step 12c): the run is kept (LightLaneRunSave) on each pause, a hidden page included, and dropped when
+ * it ends (death, quit, restart, a new run); a run kept is read back instead of a new one, then the countdown of a
+ * resume. Nothing is kept, dropped or read back under the test mode (its options are not kept).
  */
 class LightLaneGame {
     /**
@@ -40,28 +44,32 @@ class LightLaneGame {
         this._onVisibility    = () => this._guard(this._visibilityChanged);
     }
 
-    async start() {
+    /**
+     * @param {{state: object, banked: int}|null} saved - the run kept to read back (Continue), null for a new run
+     */
+    async start(saved = null) {
         const best = await lightLaneScores.list().then((scores) => ((scores.length > 0) ? LightLaneGame._record(scores[0]) : null), () => null);
         loader.reset();
         loader.beginBatch();
         this._presentation.build(this._testMode.isLod());
         loader.setCallback(() => {
             loader.clearCallback();
-            this._guard(this._begin, best);
+            this._guard(this._begin, {best: best, saved: saved});
         });
         loader.endBatch();
     }
 
-    // Leaving the run: the main menu.
+    // Leaving the run (confirmed in the pause, or from the game over): the main menu; the run kept is dropped.
     quit() {
         if (!this._running) {
             return;
         }
+        this._dropSaved();
         this._teardown();
         this._navigator.endGame();
     }
 
-    _begin(best) {
+    _begin({best, saved}) {
         this._best = best;
         this._presentation.show(best, () => this._guard(this._togglePause));
         this._controls = new LightLaneControls(this._presentation.getDisplay());
@@ -72,7 +80,9 @@ class LightLaneGame {
         document.addEventListener('visibilitychange', this._onVisibility);
         // Played with a gamepad, the screen gets no touch to keep it awake.
         new ScreenWakeLock().init();
-        this._newRun();
+        if ((saved === null) || !this._resumeRun(saved)) {
+            this._newRun();
+        }
         // The test mode (local host only) reaches the run from the console and the browser checks.
         if (this._testMode.isActive()) {
             window[LightLaneGame.TEST_HANDLE] = this;
@@ -88,6 +98,7 @@ class LightLaneGame {
 
     _newRun() {
         const test = this._testMode;
+        this._dropSaved();
         this._simulation.newRun({
             tier:   (test.getTier() ?? 0),
             seed:   (test.getSeed() ?? LightLaneRandom.freshSeed()),
@@ -105,6 +116,52 @@ class LightLaneGame {
             this._robot.reset();
         }
         this._presentation.getEngine().resetDeltaClock();
+    }
+
+    /**
+     * A run kept read back (Continue): its coins already banked, its gallery's items as they were passed; the
+     * countdown of a resume.
+     *
+     * @param {{state: object, banked: int}} saved
+     * @returns {boolean} false when it cannot be read, a damaged record included (the run kept is dropped: a new run
+     *          follows and puts the simulation back to a start)
+     */
+    _resumeRun(saved) {
+        if (this._testMode.isActive() || !LightLaneGame._load(this._simulation, saved.state)) {
+            this._dropSaved();
+            return false;
+        }
+        this._overPending = false;
+        this._passed      = this._simulation.getPassed();
+        this._banked      = saved.banked;
+        this._presentation.resumeRun();
+        this._sampler.restart();
+        this._simulation.resume();
+        this._presentation.getEngine().resetDeltaClock();
+
+        return true;
+    }
+
+    static _load(simulation, state) {
+        try {
+            return simulation.loadState(state);
+        } catch (error) {
+            console.warn('LightLaneGame - the run kept could not be read: ' + error.message);
+            return false;
+        }
+    }
+
+    // The run kept for Continue, written after the coins are banked (they are not paid in twice when it is read back).
+    _keepRun() {
+        if (!this._testMode.isActive()) {
+            lightLaneRunSave.save(this._simulation.saveState(), this._banked);
+        }
+    }
+
+    _dropSaved() {
+        if (!this._testMode.isActive()) {
+            lightLaneRunSave.clear();
+        }
     }
 
     // The scene, the pause menu, the listeners and the controls go: the menus come back. The run's coins are kept.
@@ -150,8 +207,9 @@ class LightLaneGame {
 
     // The run stops under the menu: simulation, controls, touch controls.
     _enterPause() {
-        // Paid in now: a page closed while paused keeps them.
+        // Paid in now, and the run kept: a page closed while paused keeps them.
         this._bank();
+        this._keepRun();
         this._paused       = true;
         this._pauseWasDown = true;
         this._pauseAtRoot  = false;
@@ -209,6 +267,7 @@ class LightLaneGame {
     _gameOver() {
         this._unlockGallery(true);
         this._bank();
+        this._dropSaved();
         const simulation = this._simulation;
         const run        = {
             score:    simulation.getScore().getScore(),

@@ -13,6 +13,7 @@ const SOURCES     = [
     'js/lightLane/lightLaneDatabaseSchema.js',
     'js/lightLane/lightLaneGallery.js',
     'js/lightLane/lightLaneTuning.js',
+    'js/lightLane/game/lightLaneSaveFields.js',
     'js/lightLane/game/lightLaneCommandSampler.js',
     'js/lightLane/game/lightLaneRandom.js',
     'js/lightLane/game/lightLaneDifficulty.js',

@@ -7,6 +7,8 @@
  *    the 10 best runs, nothing else of a run is kept
  *  - gallery (version 2): {item, date (ISO)} — an item of the gallery unlocked (gameplay § 14), keyed by the item
  *  - wallet (version 3): {id, key, value} — the coins kept across the runs (key 'coins', LightLaneWallet)
+ *  - run (version 4): {id, key, format, state, banked, date (ISO)} — the run under way kept for Continue (key 'run',
+ *    LightLaneRunSave), one at most
  */
 class LightLaneDatabaseSchema {
     /**
@@ -23,6 +25,9 @@ class LightLaneDatabaseSchema {
             })
             .addVersion(3, (upgrade) => {
                 upgrade.createStore(LightLaneDatabaseSchema.WALLET, {indexes: [{name: LightLaneDatabaseSchema.WALLET_BY_KEY, keyPath: 'key', unique: true}]});
+            })
+            .addVersion(4, (upgrade) => {
+                upgrade.createStore(LightLaneDatabaseSchema.RUN, {indexes: [{name: LightLaneDatabaseSchema.RUN_BY_KEY, keyPath: 'key', unique: true}]});
             });
     }
 }
@@ -36,3 +41,5 @@ LightLaneDatabaseSchema.GALLERY        = 'gallery';
 LightLaneDatabaseSchema.GALLERY_KEY    = 'item';
 LightLaneDatabaseSchema.WALLET         = 'wallet';
 LightLaneDatabaseSchema.WALLET_BY_KEY  = 'key';
+LightLaneDatabaseSchema.RUN            = 'run';
+LightLaneDatabaseSchema.RUN_BY_KEY     = 'key';

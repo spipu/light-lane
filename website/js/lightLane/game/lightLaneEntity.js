@@ -251,6 +251,29 @@ class LightLaneEntity {
     }
 
     /**
+     * @returns {object} its saved state (step 12c)
+     */
+    writeState() {
+        const state   = LightLaneSaveFields.write(this, LightLaneEntity.SAVED);
+        state.box     = Object.assign({}, this._box);
+        state.prevBox = Object.assign({}, this._prevBox);
+
+        return state;
+    }
+
+    /**
+     * @param {object} state - as writeState() wrote it
+     * @returns {LightLaneEntity} this
+     */
+    readState(state) {
+        LightLaneSaveFields.read(this, LightLaneEntity.SAVED, state);
+        LightLaneEntity._copyBox(this._box, state.box);
+        LightLaneEntity._copyBox(this._prevBox, state.prevBox);
+
+        return this;
+    }
+
+    /**
      * @param {int}    lane
      * @param {number} y
      * @param {number} z
@@ -435,6 +458,15 @@ class LightLaneEntity {
         out.z1 = box.z1;
     }
 
+    static _pointBox(out, x, y, z) {
+        out.x0 = x;
+        out.x1 = x;
+        out.y0 = y;
+        out.y1 = y;
+        out.z0 = z;
+        out.z1 = z;
+    }
+
     _setPoint(kind, code, lane, y, z) {
         this._toLane = lane;
         this._kind   = kind;
@@ -445,6 +477,9 @@ class LightLaneEntity {
         this._z      = z;
         this._front  = z;   // no bike's front kept from a recycled one (a copy must match its original)
         this._length = 0;
+        // Its boxes at its centre: none kept from a recycled one (a run read back must match the one saved).
+        LightLaneEntity._pointBox(this._box, this._x, y, z);
+        LightLaneEntity._pointBox(this._prevBox, this._x, y, z);
 
         return this;
     }
@@ -461,3 +496,6 @@ LightLaneEntity.STALKER = 'stalker';
 // A stalker's τ divides by the speed: at least this (the countdown's standstill).
 LightLaneEntity.MIN_SPEED = 0.1;
 LightLaneEntity.DEGREES   = (180 / Math.PI);
+// The saved fields (LightLaneSaveFields): those copyFrom copies, its boxes apart.
+LightLaneEntity.SAVED = Object.freeze(['serial', 'kind', 'code', 'lane', 'x', 'y', 'z', 'length', 'hit', 'taken', 'takenAt', 'takenDz',
+    'pulled', 'shattered', 'toLane', 'front', 'warn', 'heading', 'trail', 'share', 'moveFrom', 'moveSpan']);

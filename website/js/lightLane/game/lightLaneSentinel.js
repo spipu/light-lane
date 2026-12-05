@@ -71,6 +71,32 @@ class LightLaneSentinel {
     }
 
     /**
+     * @returns {object} its saved state (step 12c)
+     */
+    writeState() {
+        const state   = LightLaneSaveFields.write(this, LightLaneSentinel.SAVED);
+        state.random  = this._random.writeState();
+        state.attacks = this._attacks.slice();
+
+        return state;
+    }
+
+    /**
+     * @param {object} state - as writeState() wrote it
+     * @returns {LightLaneSentinel} this
+     */
+    readState(state) {
+        LightLaneSaveFields.read(this, LightLaneSentinel.SAVED, state);
+        this._random.readState(state.random);
+        this._attacks.fill(null);
+        for (let i = 0; i < Math.min(this._attacks.length, state.attacks.length); i++) {
+            this._attacks[i] = state.attacks[i];
+        }
+
+        return this;
+    }
+
+    /**
      * A pass starts: its attacks drawn (strike STRIKE_CHANCE, else a sweep, never two sweeps of the same height in a row),
      * as many as its place calls for.
      *
@@ -301,3 +327,6 @@ LightLaneSentinel.STUMBLE    = 'stumble';
 LightLaneSentinel.HEIGHT     = Object.freeze({sweepLow: 'low', sweepHigh: 'high'});
 // Its random source: seeded from the run's.
 LightLaneSentinel.SEED       = 0x3E71;
+// The saved fields (LightLaneSaveFields): those copyFrom copies, its random source and its attacks apart.
+LightLaneSentinel.SAVED      = Object.freeze(['phase', 'time', 'x', 'y', 'ahead', 'lastSweep', 'attack', 'index', 'attackT', 'aimX', 'sweepD',
+    'hit', 'count', 'presence']);

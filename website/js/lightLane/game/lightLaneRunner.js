@@ -73,6 +73,23 @@ class LightLaneRunner {
     }
 
     /**
+     * @returns {object} its saved state (step 12c)
+     */
+    writeState() {
+        return LightLaneSaveFields.write(this, LightLaneRunner.SAVED);
+    }
+
+    /**
+     * @param {object} state - as writeState() wrote it
+     * @returns {LightLaneRunner} this; its world stays its own
+     */
+    readState(state) {
+        LightLaneSaveFields.read(this, LightLaneRunner.SAVED, state);
+
+        return this;
+    }
+
+    /**
      * One step: the orders received, the queue, the moves.
      *
      * @param {number}          dt
@@ -392,3 +409,8 @@ class LightLaneRunner {
 LightLaneRunner.DEATH_SHOCK = 'shock';
 LightLaneRunner.DEATH_TRIP  = 'trip';
 LightLaneRunner.DEATH_FALL  = 'fall';
+
+// The saved fields (LightLaneSaveFields): those copyFrom copies.
+LightLaneRunner.SAVED = Object.freeze(['lane', 'x', 'y', 'fromX', 'toX', 'laneTime', 'laneSide', 'originLane', 'jumping', 'jumpTime',
+    'jumpHeight', 'jumpTotal', 'fastDrop', 'slideTime', 'sliding', 'queued', 'queuedAge', 'slowTime', 'fragile', 'boots', 'flightTime',
+    'flightFrom']);

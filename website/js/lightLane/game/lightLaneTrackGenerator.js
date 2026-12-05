@@ -135,6 +135,60 @@ class LightLaneTrackGenerator {
         return this;
     }
 
+    /**
+     * @returns {object} its saved state (step 12c): its random sources, its entities, its lists and records; the
+     *          encounters' patterns by their Id
+     */
+    writeState() {
+        const state      = LightLaneSaveFields.write(this, LightLaneTrackGenerator.SAVED);
+        state.random     = this._random.writeState();
+        state.zoneRandom = this._zoneRandom.writeState();
+        state.active     = this._active.map((entity) => entity.writeState());
+        state.recent     = this._recent.slice();
+        state.zones      = this._zones.slice();
+        state.imposed    = ((this._imposed !== null) ? LightLaneSaveFields.records(this._imposed) : null);
+        state.sections   = LightLaneSaveFields.records(this._sections);
+        state.sentinels  = LightLaneSaveFields.records(this._sentinels);
+        state.flights    = LightLaneSaveFields.records(this._flights);
+        state.encounters = this._encounters.map((encounter) => ({z: encounter.z, pattern: encounter.pattern.id, bonus: encounter.bonus}));
+
+        return state;
+    }
+
+    /**
+     * @param {object} state - as writeState() wrote it
+     * @returns {boolean} false when it names a pattern this version does not know (nothing is then to be trusted)
+     */
+    readState(state) {
+        if (!state.encounters.every((encounter) => (LightLanePatterns.get(encounter.pattern) !== undefined))) {
+            return false;
+        }
+        LightLaneSaveFields.read(this, LightLaneTrackGenerator.SAVED, state);
+        this._random.readState(state.random);
+        this._zoneRandom.readState(state.zoneRandom);
+        while (this._active.length > 0) {
+            this._pool.push(this._active.pop().reset());
+        }
+        for (const entity of state.active) {
+            const copy = ((this._pool.length > 0) ? this._pool.pop() : new LightLaneEntity());
+            this._active.push(copy.readState(entity));
+        }
+        LightLaneTrackGenerator._copyList(this._recent, state.recent);
+        LightLaneTrackGenerator._copyList(this._zones, state.zones);
+        this._imposed = ((state.imposed !== null) ? LightLaneSaveFields.records(state.imposed) : null);
+        LightLaneTrackGenerator._copyRecords(this._sections, this._spareSections, state.sections);
+        LightLaneTrackGenerator._copyRecords(this._sentinels, this._spareSentinels, state.sentinels);
+        LightLaneTrackGenerator._copyRecords(this._flights, this._spareFlights, state.flights);
+        while (this._encounters.length > 0) {
+            this._spareEncounters.push(this._encounters.pop());
+        }
+        for (const encounter of state.encounters) {
+            this._encounters.push(this._encounter(encounter.z, LightLanePatterns.get(encounter.pattern), encounter.bonus));
+        }
+
+        return true;
+    }
+
     static _copyList(out, list) {
         out.length = 0;
         for (const item of list) {
@@ -1340,3 +1394,6 @@ LightLaneTrackGenerator.CELL_STATE     = Object.freeze({
     block:  LightLaneOccupancy.BLOCKED,
     gap:    LightLaneOccupancy.GAP,
 });
+// The saved fields (LightLaneSaveFields): those copyFrom copies, its random sources, entities, lists and records apart.
+LightLaneTrackGenerator.SAVED = Object.freeze(['serial', 'start', 'locked', 'fixedSpeed', 'fiveForced', 'nextRowZ', 'lastRowZ',
+    'nextBonusZ', 'lastBonus', 'nextSentinelZ', 'bonusType']);

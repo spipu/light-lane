@@ -158,6 +158,24 @@ class LightLaneTranslations {
                 es: '{value} fps'
             },
             // --- Light Lane ---
+            'menu.continue': {
+                fr: 'Continuer',
+                en: 'Continue',
+                it: 'Continua',
+                es: 'Continuar'
+            },
+            'menu.playConfirm': {
+                fr: 'Commencer une nouvelle partie ?',
+                en: 'Start a new run?',
+                it: 'Iniziare una nuova corsa?',
+                es: '¿Empezar una nueva carrera?'
+            },
+            'menu.playLostDetail': {
+                fr: 'La partie en cours sera perdue.',
+                en: 'The run in progress will be lost.',
+                it: 'La corsa attuale andrà persa.',
+                es: 'Se perderá la carrera en curso.'
+            },
             'menu.play': {
                 fr: 'Jouer',
                 en: 'Play',
