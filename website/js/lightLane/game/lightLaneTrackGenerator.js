@@ -10,9 +10,12 @@
  *   introduction factor; each draw passes the fairness check (LightLaneOccupancy, § 8) or is drawn again, ROW_TRIES
  *   times at most, then the row is left empty. A gap starts at its tile's start + holeFrom (§ 4.6).
  * - Enemies (§ 5): laid by their meeting point; their lanes reserved from ENEMY_RESERVE around it.
- * - The Sentinel's passes (§ 7.2), planned by distance before the sections: the track bridled while it is there (its
- *   patterns only, longer gaps), no section ending inside.
- * - First encounters (§ 6), bonuses (§ 7.1, flight excluded until plan step 12), scenery zones (§ 7.3).
+ * - The Sentinel's passes (§ 7.2), planned by distance before the sections, SENTINEL_SPACING (± its jitter) of plain
+ *   track after the last one's end: the track bridled while it is there, longer with its attacks (its patterns only,
+ *   longer gaps), no section ending inside.
+ * - First encounters (§ 6), bonuses (§ 7.1), scenery zones (§ 7.3). A flight is laid only where it can be flown (a
+ *   section of 3 lanes that goes on, no Sentinel near); it lays its line of coins in the air and keeps its landing
+ *   clear of any element and its stretch clear of any enemy's meeting.
  * - Coins (§ 9): the pattern's own, else a line with COIN_LINE_CHANCE on the clear lane most starts reach.
  *
  * The test mode's imposed rows come in order without the draw nor the check, then empty rows; lockTier (bench only)
@@ -44,6 +47,9 @@ class LightLaneTrackGenerator {
         this._sentinels   = [];      // the Sentinel's passes: {z, end, started}, in order
         this._spareSentinels = [];
         this._nextSentinelZ  = Infinity;
+        this._flights     = [];      // the flights laid: {z, landFrom, landTo, enemyTo}, in order
+        this._spareFlights = [];
+        this._bonusType   = null;    // the test mode's bonus type, drawn every time it can be laid, or null
         // The draw's placements, reused: {pattern, mirror, offset, z, weight}.
         this._placements  = Array.from({length: LightLaneTrackGenerator.PLACEMENTS_MAX}, () => ({pattern: null, mirror: false, offset: 0, z: 0, weight: 0}));
         this._placementCount = 0;
@@ -68,6 +74,9 @@ class LightLaneTrackGenerator {
         }
         while (this._sentinels.length > 0) {
             this._spareSentinels.push(this._sentinels.pop());
+        }
+        while (this._flights.length > 0) {
+            this._spareFlights.push(this._flights.pop());
         }
         this._start         = start;
         this._nextRowZ      = (start + LightLaneTuning.FIRST_ROW);
@@ -106,6 +115,7 @@ class LightLaneTrackGenerator {
         this._nextBonusZ    = other._nextBonusZ;
         this._lastBonus     = other._lastBonus;
         this._nextSentinelZ = other._nextSentinelZ;
+        this._bonusType     = other._bonusType;
         LightLaneTrackGenerator._copyList(this._recent, other._recent);
         LightLaneTrackGenerator._copyList(this._zones, other._zones);
         if (other._imposed === null) {
@@ -117,6 +127,7 @@ class LightLaneTrackGenerator {
         LightLaneTrackGenerator._copyRecords(this._sections, this._spareSections, other._sections);
         LightLaneTrackGenerator._copyRecords(this._sentinels, this._spareSentinels, other._sentinels);
         LightLaneTrackGenerator._copyRecords(this._encounters, this._spareEncounters, other._encounters);
+        LightLaneTrackGenerator._copyRecords(this._flights, this._spareFlights, other._flights);
 
         return this;
     }
@@ -128,7 +139,7 @@ class LightLaneTrackGenerator {
         }
     }
 
-    // Plain records (sections, passes, encounters) copied field by field into pooled ones.
+    // Plain records (sections, passes, encounters, flights) copied field by field into pooled ones.
     static _copyRecords(out, spare, list) {
         while (out.length > 0) {
             spare.push(out.pop());
@@ -182,23 +193,27 @@ class LightLaneTrackGenerator {
         while ((this._sentinels.length > 0) && this._sentinels[0].started && (this._sentinels[0].end < behind)) {
             this._spareSentinels.push(this._sentinels.shift());
         }
+        while ((this._flights.length > 0) && (this._flights[0].enemyTo < behind)) {
+            this._spareFlights.push(this._flights.shift());
+        }
     }
 
     /**
      * The simulation's question each step: a pass of the Sentinel starts here.
      *
      * @param {number} z - the runner's z
-     * @returns {boolean} true once for each pass, when the runner reaches its z
+     * @returns {number|null} once for each pass, when the runner reaches it: the z it was planned at (its number of
+     *          attacks); null otherwise
      */
     takeSentinel(z) {
         for (const sentinel of this._sentinels) {
             if (!sentinel.started && (sentinel.z <= z)) {
                 sentinel.started = true;
-                return true;
+                return sentinel.z;
             }
         }
 
-        return false;
+        return null;
     }
 
     /**
@@ -348,6 +363,17 @@ class LightLaneTrackGenerator {
         return this;
     }
 
+    /**
+     * @param {string|null} type - the test mode's bonus type (a BONUS_TYPES key): every bonus drawn is of that type where
+     *                             it can be laid (a flight where it cannot: drawn among the others); null: drawn as usual
+     * @returns {LightLaneTrackGenerator} this
+     */
+    setBonusType(type) {
+        this._bonusType = type;
+
+        return this;
+    }
+
     // --- Events planned at the start: the forced section, the first encounters, the bonuses ---
 
     _planEvents() {
@@ -409,16 +435,19 @@ class LightLaneTrackGenerator {
 
     // --- The Sentinel's passes (§ 7.2) ---
 
-    // Planned at least until z: each pass bridles the track over SENTINEL_BRIDLE × the target speed from its z.
+    // Planned at least until z: each pass bridles the track from its z over SENTINEL_BRIDLE, and SENTINEL_ATTACK_STEP an
+    // attack past the base, × the target speed; the next arrives SENTINEL_SPACING (± its jitter) after that end.
     _planSentinels(z) {
         while (this._nextSentinelZ <= z) {
             const at       = this._nextSentinelZ;
             const sentinel = ((this._spareSentinels.length > 0) ? this._spareSentinels.pop() : {});
+            const time     = (LightLaneTuning.SENTINEL_BRIDLE + LightLaneDifficulty.sentinelExtraTime(LightLaneDifficulty.sentinelAttacks(at)));
+            const jitter   = (LightLaneTuning.SENTINEL_SPACING * LightLaneTuning.SENTINEL_SPACING_JITTER);
             sentinel.z       = at;
-            sentinel.end     = (at + (LightLaneTuning.SENTINEL_BRIDLE * this._speedAt(at)));
+            sentinel.end     = (at + (time * this._speedAt(at)));
             sentinel.started = false;
             this._sentinels.push(sentinel);
-            this._nextSentinelZ = (at + this._random.between(LightLaneTuning.SENTINEL_EVERY[0], LightLaneTuning.SENTINEL_EVERY[1]));
+            this._nextSentinelZ = (sentinel.end + this._random.between((LightLaneTuning.SENTINEL_SPACING - jitter), (LightLaneTuning.SENTINEL_SPACING + jitter)));
         }
     }
 
@@ -547,7 +576,7 @@ class LightLaneTrackGenerator {
         }
         this._placeElements(row);
         if ((bonus === null) && (z >= this._nextBonusZ)) {
-            bonus            = this._drawBonusType();
+            bonus            = this._drawBonusType(false);
             this._nextBonusZ = (z + this._bonusStep(tier));
         }
         const bonusLane = ((bonus !== null) ? this._placeBonus(row, bonus, z, this._nextRowZ) : null);
@@ -740,7 +769,22 @@ class LightLaneTrackGenerator {
             if (!encounter && !this._clearOfWarnings(lane, front, end)) {
                 return false;
             }
-            if (!this._clearOfReservations(row, i, lane, front, end)) {
+            if (!this._clearOfReservations(row, i, lane, front, end) || !this._clearOfFlights(code, front, end)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // Nothing on the landing of a flight laid before, no enemy met over its stretch (§ 7.1).
+    _clearOfFlights(code, front, end) {
+        const enemy = LightLanePatterns.isEnemy(code);
+        for (const flight of this._flights) {
+            if ((front < flight.landTo) && (end > flight.landFrom)) {
+                return false;
+            }
+            if (enemy && (front >= flight.z) && (front <= flight.enemyTo)) {
                 return false;
             }
         }
@@ -997,18 +1041,23 @@ class LightLaneTrackGenerator {
         }
     }
 
-    // Weighted, never the same twice in a row (§ 7.1).
-    _drawBonusType() {
+    // Weighted, never the same twice in a row (§ 7.1); `noFlight`: a flight cannot be laid there. The test mode's type
+    // when it asks for one.
+    _drawBonusType(noFlight) {
+        const flight = LightLaneTrackGenerator.FLIGHT;
+        if ((this._bonusType !== null) && !(noFlight && (this._bonusType === flight))) {
+            return this._bonusType;
+        }
         const types   = LightLaneTrackGenerator.BONUS_TYPES;
         const weights = LightLaneTrackGenerator.BONUS_WEIGHTS;
         let total     = 0;
         for (let i = 0; i < types.length; i++) {
-            total += ((types[i] === this._lastBonus) ? 0 : weights[i]);
+            total += (((types[i] === this._lastBonus) || (noFlight && (types[i] === flight))) ? 0 : weights[i]);
         }
         let draw = (this._random.next() * total);
         let pick = null;
         for (let i = 0; i < types.length; i++) {
-            if (types[i] === this._lastBonus) {
+            if ((types[i] === this._lastBonus) || (noFlight && (types[i] === flight))) {
                 continue;
             }
             pick  = types[i];
@@ -1022,19 +1071,58 @@ class LightLaneTrackGenerator {
     }
 
     // Halfway to the next row, on a lane of the row without an element (lane 0 first, then the nearest the centre);
-    // none fits: no bonus. Returns its lane, or null.
-    _placeBonus(row, type, z, nextZ) {
-        const at = LightLaneTrackGenerator._snap((z + row.pattern.longest + nextZ) / 2);
+    // none fits: no bonus. A flight drawn where it cannot be flown: another type drawn. Returns its lane, or null.
+    _placeBonus(row, drawn, z, nextZ) {
+        const at   = LightLaneTrackGenerator._snap((z + row.pattern.longest + nextZ) / 2);
+        const type = (((drawn === LightLaneTrackGenerator.FLIGHT) && !this._flightAllowed(at)) ? this._drawBonusType(true) : drawn);
         for (const lane of LightLaneTrackGenerator.CENTRE_FIRST_5) {
             if (this._rowHolds(row, lane) || !this._laneSpans(lane, at, at) || !this._clearOfWarnings(lane, at, at) || this._reserved(lane, at, at)) {
                 continue;
             }
             this._take().setBonus(type, lane, at);
             this._lastBonus = type;
+            if (type === LightLaneTrackGenerator.FLIGHT) {
+                this._layFlight(lane, at);
+            }
             return lane;
         }
 
         return null;
+    }
+
+    // A flight at z (§ 7.1): in a section of 3 lanes that does not end within FLIGHT_CLEAR × the target speed, out of
+    // a Sentinel's bridled stretch and the FLIGHT_CLEAR before it (the sections and passes planned that far).
+    _flightAllowed(z) {
+        const clear = (LightLaneTuning.FLIGHT_CLEAR * this._speedAt(z));
+        this._planSections(z + clear);
+        const section = this.sectionAt(z);
+        if ((section === null) || (section.lanes !== LightLaneTuning.LANES_3.length) || (section.to < (z + clear))) {
+            return false;
+        }
+        this._planSentinels(z + clear);
+        for (const sentinel of this._sentinels) {
+            if (((z + clear) > sentinel.z) && (z < sentinel.end)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // A flight's line of coins in the air over its lane, and its record: its landing kept clear of any element, its
+    // stretch of any enemy's meeting (§ 7.1).
+    _layFlight(lane, z) {
+        const speed  = this._speedAt(z);
+        const flight = ((this._spareFlights.length > 0) ? this._spareFlights.pop() : {});
+        flight.z        = z;
+        flight.landFrom = (z + (LightLaneTuning.FLIGHT_LANDING[0] * speed));
+        flight.landTo   = (z + (LightLaneTuning.FLIGHT_LANDING[1] * speed));
+        flight.enemyTo  = (flight.landTo + LightLaneTuning.FLIGHT_ENEMY_MARGIN);
+        this._flights.push(flight);
+        for (let k = 0; k < LightLaneTuning.FLIGHT_COINS; k++) {
+            const time = (LightLaneTuning.FLIGHT_COIN_FROM + (k * LightLaneTuning.FLIGHT_COIN_STEP));
+            this._take().setCoin(lane, LightLaneTuning.FLIGHT_COIN_HEIGHT, (z + (time * speed)));
+        }
     }
 
     _rowHolds(row, lane) {
@@ -1228,6 +1316,8 @@ LightLaneTrackGenerator.SECTIONS_AHEAD = 100;
 // The bonus types and their draw weights, in a fixed order.
 LightLaneTrackGenerator.BONUS_TYPES    = Object.freeze(Object.keys(LightLaneTuning.BONUS_TYPES));
 LightLaneTrackGenerator.BONUS_WEIGHTS  = Object.freeze(Object.values(LightLaneTuning.BONUS_TYPES));
+// The bonus that flies the runner over the track (§ 7.1).
+LightLaneTrackGenerator.FLIGHT         = 'flight';
 // The first encounter of the first bonus: a row without any element.
 LightLaneTrackGenerator.EMPTY          = 'N0';
 LightLaneTrackGenerator.EPSILON        = 1e-6;

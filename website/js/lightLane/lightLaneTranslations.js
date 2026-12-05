@@ -392,6 +392,12 @@ class LightLaneTranslations {
                 it: 'Miglior punteggio',
                 es: 'Mejor puntuación'
             },
+            'over.wallet': {
+                fr: 'Total des pièces',
+                en: 'Total coins',
+                it: 'Monete totali',
+                es: 'Monedas totales'
+            },
             'over.replay': {
                 fr: 'Rejouer',
                 en: 'Play again',

@@ -57,8 +57,19 @@ class MainMenuScreen extends AbstractLightLaneMenuScreen {
         this._addCornerButtons([{icon: 'help', label: appTranslator.get('menu.help'), action: () => {
             this._openModal(new LightLaneOptionsModal(this._display)).showHelp();
         }}]);
+        this._addWallet();
 
         this._nav.selectFirst();
+    }
+
+    // The coins kept across the runs (LightLaneWallet, user decision) in the top left corner, across from the help: the
+    // diamond of a coin and the number.
+    _addWallet() {
+        const wallet = this._addElement('div', 'light-lane-wallet');
+        wallet.setAttribute('aria-label', appTranslator.get('over.wallet'));
+        const icon   = AppMenuDom.addElement(wallet, 'span', 'light-lane-wallet-icon');
+        icon.innerHTML = LightLaneHud.COIN_ICON;
+        AppMenuDom.addText(wallet, 'light-lane-wallet-value', new Intl.NumberFormat(appTranslator.getLocale()).format(lightLaneWallet.getCoins()));
     }
 
     // Greyed and out of the navigation until an item is unlocked (gameplay § 14).

@@ -2,8 +2,10 @@
  * Sentinel suite (gameplay § 7): a pass started on an empty track at a fixed speed, its three attacks written.
  * - strike: on the runner's lane, a shock; dodged by a lane change during the warning, nothing; jumping, a shock still;
  * - sweep low: a stumble standing, nothing jumping; sweep high: a stumble standing, nothing sliding;
- * - its pass: arrival, three attacks at 1.0, 3.4, 5.6 s of its presence, departure; never two sweeps of the same height
- *   in a row when drawn.
+ * - its pass: arrival, its attacks every SENTINEL_ATTACK_STEP of its presence, departure; never two sweeps of the same
+ *   height in a row when drawn;
+ * - its attacks by distance (3, one more every 10 000 m, 6 at most), its presence lengthened as much, all its attacks
+ *   played, none cut by the next.
  */
 
 const {load, Checker} = require('../lib/gameContext.js');
@@ -17,18 +19,19 @@ function run() {
     const Tuning     = game.get('LightLaneTuning');
     const c          = new Checker();
     const step       = Tuning.STEP_SECONDS;
-    const first      = (Tuning.SENTINEL_ARRIVE + Tuning.SENTINEL_ATTACKS[0]);
+    const Difficulty = game.get('LightLaneDifficulty');
+    const first      = (Tuning.SENTINEL_ARRIVE + Sentinel.attackTime(0));
 
     /**
      * A pass with its attacks set; orders at times since its start ({time, order}). Returns the death and stumbles.
      */
-    const pass = (attacks, orders) => {
+    const pass = (attacks, orders, z = 0) => {
         const sim = new Simulation().newRun({seed: 1, track: [], speed: SPEED});
         while (sim.getState() !== Simulation.RUNNING) {
             sim.advance(step, []);
         }
         const sentinel = sim.getSentinel();
-        sentinel.start(sim.getX());
+        sentinel.start(sim.getX(), z);
         attacks.forEach((type, i) => {
             sentinel._attacks[i] = type;
         });
@@ -36,6 +39,7 @@ function run() {
         let next  = 0;
         let time  = 0;
         let stumbles = 0;
+        let announced = 0;
         while ((sim.getState() === Simulation.RUNNING) && sentinel.isActive() && (time < 20)) {
             out.length = 0;
             if ((next < orders.length) && (time >= orders[next].time)) {
@@ -45,12 +49,13 @@ function run() {
             time += step;
             const events = sim.getEvents();
             for (let k = 0; k < events.getCount(); k++) {
-                stumbles += ((events.get(k).type === 'stumble') ? 1 : 0);
+                stumbles  += ((events.get(k).type === 'stumble') ? 1 : 0);
+                announced += ((events.get(k).type === 'announce') ? 1 : 0);
             }
             events.clear();
         }
 
-        return {death: sim.getDeath(), stumbles: stumbles, over: !sentinel.isActive()};
+        return {death: sim.getDeath(), stumbles: stumbles, over: !sentinel.isActive(), announced: announced, time: time};
     };
     const fire  = (first + Tuning.STRIKE_WARN);
     // The ray reaches the runner SWEEP_AHEAD / SWEEP_SPEED after its warning.
@@ -81,7 +86,7 @@ function run() {
     let lastSweep = null;
     for (let k = 0; k < 2000; k++) {
         sentinel.start(0);
-        for (const type of sentinel._attacks) {
+        for (const type of sentinel._attacks.slice(0, sentinel.getAttackCount())) {
             total++;
             if (type === Sentinel.STRIKE) {
                 strikes++;
@@ -94,12 +99,29 @@ function run() {
     c.check('drawn: strikes about ' + Tuning.STRIKE_CHANCE, (Math.abs((strikes / total) - Tuning.STRIKE_CHANCE) < 0.03), (strikes / total).toFixed(3));
     c.check('drawn: never two sweeps of the same height in a row', (repeats === 0), repeats + ' repeated');
 
-    // The attacks' times (gameplay § 7.1): a strike (warning, column, trace) over before the next attack and before its
-    // presence ends.
-    const strike  = (Tuning.STRIKE_WARN + Tuning.STRIKE_TIME + Tuning.STRIKE_TRACE);
-    const times   = Tuning.SENTINEL_ATTACKS;
-    const spaced  = times.every((t, i) => ((i === 0) || ((t - times[i - 1]) >= (strike - 1e-9))));
-    c.check('attacks: a strike never cut by the next one, the last over within its presence', (spaced && ((times[times.length - 1] + strike) < Tuning.SENTINEL_PRESENT)), times.join(', ') + ' s, a strike ' + strike.toFixed(2) + ' s');
+    // Its attacks by distance (gameplay § 7.1, user decision): 3, one more every 10 000 m, 6 at most.
+    const counts = [9999, 10000, 19999, 20000, 30000, 50000].map((z) => Difficulty.sentinelAttacks(z));
+    c.check('attacks by distance: 3 / 4 / 4 / 5 / 6 / 6 at 9 999 / 10 000 / 19 999 / 20 000 / 30 000 / 50 000 m', (counts.join(' ') === '3 4 4 5 6 6'), counts.join(' '));
+    // The attacks' times: a strike (warning, column, trace) over before the next attack and before its presence ends, for
+    // each number of attacks.
+    const strike = (Tuning.STRIKE_WARN + Tuning.STRIKE_TIME + Tuning.STRIKE_TRACE);
+    for (let count = Tuning.SENTINEL_ATTACKS_BASE; count <= Tuning.SENTINEL_ATTACKS_MAX; count++) {
+        const z        = ((count - Tuning.SENTINEL_ATTACKS_BASE) * Tuning.SENTINEL_ATTACKS_EVERY);
+        const ship     = new Sentinel().reset(3);
+        ship.start(0, z);
+        const times    = [...Array(count).keys()].map((i) => Sentinel.attackTime(i));
+        const spaced   = times.every((t, i) => ((i === 0) || ((t - times[i - 1]) >= (strike - 1e-9))));
+        const presence = (Tuning.SENTINEL_PRESENT + ((count - Tuning.SENTINEL_ATTACKS_BASE) * Tuning.SENTINEL_ATTACK_STEP));
+        c.check(count + ' attacks: presence ' + presence.toFixed(2) + ' s, none cut by the next, the last over within it',
+            ((ship.getAttackCount() === count) && (Math.abs(ship.getPresence() - presence) < 1e-9) && spaced && ((times[count - 1] + strike) < presence)),
+            times.map((t) => t.toFixed(2)).join(', ') + ' s');
+        // Played: every attack announced, the pass over after its arrival, presence and departure (sweeps low jumped
+        // over would need a script: written as nothing, each attack is only announced).
+        const played = pass(Array(count).fill(null), [], z);
+        const total  = (Tuning.SENTINEL_ARRIVE + presence + Tuning.SENTINEL_LEAVE_TIME);
+        c.check(count + ' attacks: all announced, the pass over in ' + total.toFixed(2) + ' s', (played.over && (played.announced === count) && (Math.abs(played.time - total) < (2 * step))),
+            played.announced + ' announced, ' + played.time.toFixed(3) + ' s');
+    }
 
     return c.failures;
 }

@@ -41,9 +41,10 @@ class LightLaneGameOverModal extends AppMenuAbstractListModal {
     /**
      * @param {{score: int, coins: int, distance: int, time: int}} run
      * @param {int|null} rank - among the 10 best, null when out of them
-     * @param {int}      best - the best score after this run
+     * @param {int}      best   - the best score after this run
+     * @param {int}      wallet - the coins kept across the runs, this one's paid in
      */
-    show(run, rank, best) {
+    show(run, rank, best, wallet) {
         const numbers = new Intl.NumberFormat(appTranslator.getLocale());
         const metres  = new Intl.NumberFormat(appTranslator.getLocale(), {style: 'unit', unit: 'meter', maximumFractionDigits: 0});
         const {modal} = this._createShell(appTranslator.get('over.title'), 'app-menu-modal light-lane-over', 'app-menu-modal-message app-menu-modal-title');
@@ -56,6 +57,7 @@ class LightLaneGameOverModal extends AppMenuAbstractListModal {
         this._addRow(table, appTranslator.get('over.best'), numbers.format(best));
         this._addRow(table, appTranslator.get('scores.distance'), metres.format(run.distance));
         this._addRow(table, appTranslator.get('scores.coins'), numbers.format(run.coins));
+        this._addRow(table, appTranslator.get('over.wallet'), numbers.format(wallet));
         this._addRow(table, appTranslator.get('scores.time'), LightLaneHud.formatTime(run.time));
 
         const listEl = AppMenuDom.addElement(modal, 'div', 'app-menu-list app-menu-list-simple');

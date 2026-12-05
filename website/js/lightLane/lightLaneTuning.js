@@ -139,6 +139,8 @@ LightLaneTuning.COLOR = Object.freeze({
     PLAYER_FRAGILE: [206, 123, 66],
     COIN:           [240, 252, 255],
     AID:            [120, 214, 232],
+    // The bonuses on the track: fluorescent green (user decision).
+    BONUS:          [57, 255, 20],
     WARN:           [216, 160, 75],
     DANGER:         [206, 123, 66],
     LETHAL:         [199, 76, 53],
@@ -304,10 +306,13 @@ LightLaneTuning.ENEMY_SHAPE = Object.freeze({
 });
 
 // --- The Sentinel (gameplay § 7, generation § 7.2) ---
-// First pass SENTINEL_FIRST_AFTER into tier SENTINEL_TIER, then every SENTINEL_EVERY [min, max] metres.
-LightLaneTuning.SENTINEL_TIER        = 6;
-LightLaneTuning.SENTINEL_FIRST_AFTER = 150;
-LightLaneTuning.SENTINEL_EVERY       = Object.freeze([900, 1400]);
+// First pass SENTINEL_FIRST_AFTER into tier SENTINEL_TIER; the next arrives SENTINEL_SPACING (± SENTINEL_SPACING_JITTER,
+// drawn each time) after the end of the last one's bridled stretch (user decision: the plain track between two passes
+// stays the same however long a pass is).
+LightLaneTuning.SENTINEL_TIER           = 6;
+LightLaneTuning.SENTINEL_FIRST_AFTER    = 150;
+LightLaneTuning.SENTINEL_SPACING        = 750;
+LightLaneTuning.SENTINEL_SPACING_JITTER = 0.05;
 // Its pass: ARRIVE from behind and above (SENTINEL_FROM [y, z behind the runner]) to SENTINEL_AT [y, z ahead]; PRESENT,
 // bobbing SENTINEL_BOB m at SENTINEL_BOB_HZ, following the runner's lane at rate SENTINEL_FOLLOW; LEAVE ahead and up by
 // SENTINEL_LEAVE [y, z].
@@ -322,16 +327,23 @@ LightLaneTuning.SENTINEL_BOB_HZ      = 0.5;
 LightLaneTuning.SENTINEL_FOLLOW      = 1.6;
 // Its arrival's S-curve swings SENTINEL_SWAY across.
 LightLaneTuning.SENTINEL_SWAY        = 2.0;
-// The track is bridled from its arrival for SENTINEL_BRIDLE × the target speed: these patterns only, gaps × SENTINEL_GAP.
+// The track is bridled from its arrival for SENTINEL_BRIDLE (its arrival, presence and departure with SENTINEL_ATTACKS_BASE
+// attacks; + SENTINEL_ATTACK_STEP an attack more) × the target speed: these patterns only, gaps × SENTINEL_GAP.
 LightLaneTuning.SENTINEL_BRIDLE      = 11.5;
 LightLaneTuning.SENTINEL_GAP         = 1.4;
 LightLaneTuning.SENTINEL_PATTERNS    = Object.freeze(['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'D1', 'D2', 'D3', 'D4', 'D5']);
-// Three attacks a pass, at these times of its presence, 2.35 s apart at least (a strike's warning, column and trace: none
-// cut by the next) and the last strike over by 7.95 s (< SENTINEL_PRESENT); strike STRIKE_CHANCE, else a sweep, low or
-// high (never the same height twice in a row).
-LightLaneTuning.SENTINEL_ATTACKS     = Object.freeze([0.9, 3.25, 5.6]);
-LightLaneTuning.STRIKE_CHANCE        = 0.5;
-LightLaneTuning.SWEEP_LOW_CHANCE     = 0.5;
+// SENTINEL_ATTACKS_BASE attacks a pass, one more every SENTINEL_ATTACKS_EVERY metres from there, SENTINEL_ATTACKS_MAX at
+// most (user decision); the first SENTINEL_ATTACK_FIRST into its presence, then every SENTINEL_ATTACK_STEP (a strike's
+// warning, column and trace: none cut by the next); each attack past the base lengthens its presence by a step, so the
+// last strike is always over 0.05 s before it ends. Strike STRIKE_CHANCE, else a sweep, low or high (never the same
+// height twice in a row).
+LightLaneTuning.SENTINEL_ATTACKS_BASE  = 3;
+LightLaneTuning.SENTINEL_ATTACKS_EVERY = 10000;
+LightLaneTuning.SENTINEL_ATTACKS_MAX   = 6;
+LightLaneTuning.SENTINEL_ATTACK_FIRST  = 0.9;
+LightLaneTuning.SENTINEL_ATTACK_STEP   = 2.35;
+LightLaneTuning.STRIKE_CHANCE          = 0.5;
+LightLaneTuning.SWEEP_LOW_CHANCE       = 0.5;
 // Strike (§ 7.2): announced STRIKE_WARN (a red mark on the lane from STRIKE_MARK [behind, ahead] of the runner, its width
 // in STRIKE_WIDTHS steps, blinking at STRIKE_BLINK_HZ over the last STRIKE_BLINK s), then a column STRIKE_TIME long:
 // deadly within ±STRIKE_HALF_WIDTH of the lane's centre; its trace dies in STRIKE_TRACE.
@@ -348,16 +360,18 @@ LightLaneTuning.STRIKE_BEAM          = Object.freeze([1.6, 6.0, 22]);
 // The mark's and the ray's see-through (art § 5.2).
 LightLaneTuning.STRIKE_MARK_ALPHA    = 0.6;
 LightLaneTuning.SWEEP_ALPHA          = 0.5;
-// Sweep (§ 7.3): a frame SWEEP_AHEAD of the runner for SWEEP_WARN (blinking at SWEEP_BLINK_HZ), then a ray coming at
+// Sweep (§ 7.3): a frame SWEEP_AHEAD of the runner for SWEEP_WARN (its line on the way through blinking at SWEEP_BLINK_HZ,
+// user decision: the top one over a low ray, the bottom one under a high ray), then a ray coming at
 // SWEEP_SPEED relative, gone SWEEP_PAST behind the runner; its box [y0, y1] low or high, SWEEP_DEPTH thick; drawn
-// [y0, y1] by SWEEP_DRAWN, SWEEP_THICK thick, SWEEP_WIDTH [3 lanes, 5 lanes] wide.
+// [y0, y1] by SWEEP_DRAWN, SWEEP_THICK thick, SWEEP_WIDTH [3 lanes, 5 lanes] wide. The high one raised (user decision: one
+// did not see it could be slid under).
 LightLaneTuning.SWEEP_AHEAD          = 26;
 LightLaneTuning.SWEEP_WARN           = 0.9;
 LightLaneTuning.SWEEP_BLINK_HZ       = 4;
 LightLaneTuning.SWEEP_SPEED          = 22;
 LightLaneTuning.SWEEP_PAST           = 2;
-LightLaneTuning.SWEEP_BOX            = Object.freeze({low: Object.freeze([0.20, 0.60]), high: Object.freeze([1.15, 1.45])});
-LightLaneTuning.SWEEP_DRAWN          = Object.freeze({low: Object.freeze([0.15, 0.65]), high: Object.freeze([1.10, 1.50])});
+LightLaneTuning.SWEEP_BOX            = Object.freeze({low: Object.freeze([0.20, 0.60]), high: Object.freeze([1.35, 1.65])});
+LightLaneTuning.SWEEP_DRAWN          = Object.freeze({low: Object.freeze([0.15, 0.65]), high: Object.freeze([1.30, 1.70])});
 LightLaneTuning.SWEEP_DEPTH          = 0.10;
 LightLaneTuning.SWEEP_THICK          = 0.20;
 LightLaneTuning.SWEEP_WIDTH          = Object.freeze([6.4, 10.4]);
@@ -378,6 +392,8 @@ LightLaneTuning.ROBOT_STEP     = 0.15;
 LightLaneTuning.ROBOT_LATENCY  = 0.45;
 LightLaneTuning.ROBOT_HORIZON  = 1.2;
 LightLaneTuning.ROBOT_STUMBLE  = 1000;
+// A bonus picked up earns ROBOT_BONUS (user decision: the robot picks them up too), far below what a stumble costs.
+LightLaneTuning.ROBOT_BONUS    = 10;
 // A first order earns ROBOT_SAFETY for each second order that lives without a stumble after it.
 LightLaneTuning.ROBOT_SAFETY   = 3;
 // A death's cost, far above any stumble: the time it is put off is added (the longest reprieve wins among deaths).
@@ -496,7 +512,7 @@ LightLaneTuning.ENCOUNTERS      = Object.freeze([
 // The gaps before and after a first encounter's row, times the normal one.
 LightLaneTuning.ENCOUNTER_GAP = 1.5;
 
-// --- Bonuses (generation § 7.1; their effects come with plan step 12) ---
+// --- Bonuses (generation § 7.1, gameplay § 11.2) ---
 // The first, a magnet on lane 0 with no obstacle, BONUS_FIRST_AFTER into tier 1; then every BONUS_EVERY metres
 // ([min, max] by tier from its `from`).
 LightLaneTuning.BONUS_FIRST_TIER  = 1;
@@ -506,24 +522,63 @@ LightLaneTuning.BONUS_EVERY       = Object.freeze([
     Object.freeze({from: 1, min: 400, max: 650}),
     Object.freeze({from: 4, min: 550, max: 900}),
 ]);
-// Draw weights; flight comes with plan step 12 (its reservations, generation § 7.1).
-LightLaneTuning.BONUS_TYPES  = Object.freeze({double: 25, magnet: 25, shield: 20, boots: 15});
+// Draw weights.
+LightLaneTuning.BONUS_TYPES  = Object.freeze({double: 25, magnet: 25, shield: 20, boots: 15, flight: 15});
+// Their centre's height; how long each lasts once picked up, s (the shield: until its first hit, that long at most).
 LightLaneTuning.BONUS_HEIGHT = 0.9;
+LightLaneTuning.BONUS_TIME   = Object.freeze({double: 10, magnet: 10, shield: 15, boots: 10, flight: 6.0});
+// Magnet: a coin within MAGNET_ACROSS across and 0 < dz ≤ MAGNET_AHEAD flies to the runner's centre at MAGNET_SPEED
+// relative, picked up on contact.
+LightLaneTuning.MAGNET_ACROSS = 2.5;
+LightLaneTuning.MAGNET_AHEAD  = 14;
+LightLaneTuning.MAGNET_SPEED  = 28;
+// Shield: the first shock or stumble taken, then SHIELD_INVULNERABLE of nothing touching the runner.
+LightLaneTuning.SHIELD_INVULNERABLE = 1.0;
+// Flight: the feet up to FLIGHT_HEIGHT over FLIGHT_RISE (S-curve), held until FLIGHT_DESCENT, down to the ground by
+// FLIGHT_LAND (S-curve), the run as usual until the gauge ends; collisions off while the feet are above FLIGHT_SAFE.
+LightLaneTuning.FLIGHT_HEIGHT  = 6.0;
+LightLaneTuning.FLIGHT_RISE    = 0.6;
+LightLaneTuning.FLIGHT_DESCENT = 5.0;
+LightLaneTuning.FLIGHT_LAND    = 5.8;
+LightLaneTuning.FLIGHT_SAFE    = 3.3;
+// Its place (generation § 7.1): a section of 3 lanes that does not end within FLIGHT_CLEAR × the target speed, out of a
+// Sentinel's bridled stretch and the FLIGHT_CLEAR before it; FLIGHT_COINS coins FLIGHT_COIN_HEIGHT high over the bonus's
+// lane, FLIGHT_COIN_STEP apart from FLIGHT_COIN_FROM after it; nothing on any lane over FLIGHT_LANDING [from, to] after
+// it; no enemy met from the bonus to FLIGHT_LANDING's end + FLIGHT_ENEMY_MARGIN m (times in s × the target speed).
+LightLaneTuning.FLIGHT_CLEAR        = 8;
+LightLaneTuning.FLIGHT_COINS        = 16;
+LightLaneTuning.FLIGHT_COIN_HEIGHT  = 6.5;
+LightLaneTuning.FLIGHT_COIN_STEP    = 0.25;
+LightLaneTuning.FLIGHT_COIN_FROM    = 1.0;
+LightLaneTuning.FLIGHT_LANDING      = Object.freeze([4.6, 6.6]);
+LightLaneTuning.FLIGHT_ENEMY_MARGIN = 50;
+// Drawn (art § 5.2): a hexagonal prism BONUS_SIZE [across and high, deep] standing (1.2 times the first size, user
+// request), its pictogram in COLOR.BONUS lines; the shield around the runner an icosahedron of SHIELD_RADIUS,
+// SHIELD_ALPHA; the magnet's ring on the floor, MAGNET_RING_RADIUS, MAGNET_RING_SEGMENTS. While invulnerable, the runner's light alternates 1 / INVULNERABLE_DIM at INVULNERABLE_BLINK_HZ.
+LightLaneTuning.BONUS_SIZE            = Object.freeze([0.72, 0.24]);
+LightLaneTuning.SHIELD_RADIUS         = 1.1;
+LightLaneTuning.SHIELD_ALPHA          = 0.15;
+LightLaneTuning.MAGNET_RING_RADIUS    = 0.7;
+LightLaneTuning.MAGNET_RING_SEGMENTS  = 12;
+LightLaneTuning.INVULNERABLE_DIM      = 0.4;
+LightLaneTuning.INVULNERABLE_BLINK_HZ = 10;
 
 // --- Scenery zones (generation § 7.3; drawn from plan step 13) ---
 LightLaneTuning.ZONE_LENGTH = 800;
 LightLaneTuning.ZONES       = Object.freeze(['grid', 'hex', 'dots', 'arches']);
 
 // --- Effects (art § 7) ---
-LightLaneTuning.SHARD_COUNT      = 48;
-LightLaneTuning.SHARD_SPEED_MIN  = 3;
-LightLaneTuning.SHARD_SPEED_MAX  = 9;
-LightLaneTuning.SHARD_GRAVITY    = 9;
-LightLaneTuning.SHARD_LIFE       = 0.9;
-LightLaneTuning.SHARD_SPIN       = 540;
-LightLaneTuning.SHARD_SIZE       = 0.12;
-LightLaneTuning.FLASH_TIME       = 0.3;
-LightLaneTuning.FRAGILE_BLINK_HZ = 4;
+// A burst of SHARD_COUNT (an element the shield shattered: SHARD_ELEMENT_COUNT).
+LightLaneTuning.SHARD_COUNT         = 48;
+LightLaneTuning.SHARD_ELEMENT_COUNT = 24;
+LightLaneTuning.SHARD_SPEED_MIN     = 3;
+LightLaneTuning.SHARD_SPEED_MAX     = 9;
+LightLaneTuning.SHARD_GRAVITY       = 9;
+LightLaneTuning.SHARD_LIFE          = 0.9;
+LightLaneTuning.SHARD_SPIN          = 540;
+LightLaneTuning.SHARD_SIZE          = 0.12;
+LightLaneTuning.FLASH_TIME          = 0.3;
+LightLaneTuning.FRAGILE_BLINK_HZ    = 4;
 
 // --- Game over (art § 10) ---
 LightLaneTuning.GAME_OVER_INPUT_LOCK = 0.4;

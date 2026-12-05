@@ -1,8 +1,8 @@
 /**
  * One element of the track as the simulation knows it (generation § 1): an obstacle (hurdle, gate, block, gap) with
  * its collision box in world coordinates, an enemy (prowler, stalker: gameplay § 6), a coin with its centre, or a bonus
- * (its type in code; drawn and picked up from plan step 12). Pooled by the generator: reset() before reuse. The
- * presentation reads it to draw it.
+ * (its type in code, its centre). Pooled by the generator: reset() before reuse. The presentation reads it to draw it.
+ * A coin caught by the magnet flies to the runner (pull); an element the shield breaks is shattered (gone).
  *
  * An enemy is laid by its meeting point zm (getZ()); the simulation moves it each step from the runner's z (moveEnemy):
  * its front at zm + share × (zm − zRunner) (share: ENEMY_SPEED / the runner's target speed there, set by the generator),
@@ -25,6 +25,8 @@ class LightLaneEntity {
         this._taken   = false;    // a coin picked up
         this._takenAt = 0;        // run time of the pick-up (the presentation's fade)
         this._takenDz = 0;        // the coin's z less the runner's at the pick-up (it then goes on with the runner)
+        this._pulled  = false;    // a coin caught by the magnet
+        this._shattered = false;  // an element broken by the shield (no longer drawn)
         this._toLane  = 0;        // an enemy's lane at the meeting (a stalker's destination)
         this._front   = 0;        // an enemy's moving front, z
         this._warn    = false;    // a stalker announcing its move
@@ -49,6 +51,8 @@ class LightLaneEntity {
         this._taken   = false;
         this._takenAt = 0;
         this._takenDz = 0;
+        this._pulled  = false;
+        this._shattered = false;
 
         return this;
     }
@@ -230,6 +234,8 @@ class LightLaneEntity {
         this._taken   = other._taken;
         this._takenAt = other._takenAt;
         this._takenDz = other._takenDz;
+        this._pulled  = other._pulled;
+        this._shattered = other._shattered;
         this._toLane  = other._toLane;
         this._front   = other._front;
         this._warn    = other._warn;
@@ -381,6 +387,43 @@ class LightLaneEntity {
         this._taken   = true;
         this._takenAt = time;
         this._takenDz = dz;
+    }
+
+    isPulled() {
+        return this._pulled;
+    }
+
+    /**
+     * A coin caught by the magnet: carried along with the runner's move, and `reach` metres towards its centre (at it,
+     * if nearer).
+     *
+     * @param {number} x      - the runner's centre
+     * @param {number} y
+     * @param {number} z
+     * @param {number} carried - the runner's move this step, z
+     * @param {number} reach   - its own move towards the runner this step
+     */
+    pull(x, y, z, carried, reach) {
+        this._pulled = true;
+        this._z     += carried;
+        const dx     = (x - this._x);
+        const dy     = (y - this._y);
+        const dz     = (z - this._z);
+        const length = Math.sqrt((dx * dx) + (dy * dy) + (dz * dz));
+        const share  = ((length > reach) ? (reach / length) : 1);
+        this._x += (dx * share);
+        this._y += (dy * share);
+        this._z += (dz * share);
+    }
+
+    isShattered() {
+        return this._shattered;
+    }
+
+    // Broken by the shield: dealt with, and no longer drawn.
+    shatter() {
+        this._hit       = true;
+        this._shattered = true;
     }
 
     static _copyBox(out, box) {

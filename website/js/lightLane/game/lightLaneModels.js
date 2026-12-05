@@ -59,10 +59,13 @@ class LightLaneModels {
             LightLaneModels._load(LightLaneModels.STRIKE_MARK + (i + 1), LightLaneModels._strikeMark(width));
         });
         LightLaneModels._load(LightLaneModels.STRIKE_BEAM, LightLaneModels._strikeBeam());
+        // A sweep's warning: its frame, steady, and apart the line on the way through, which blinks (user decision).
         LightLaneTuning.SWEEP_WIDTH.forEach((width, i) => {
             for (const height of Object.keys(LightLaneTuning.SWEEP_DRAWN)) {
-                LightLaneModels._load(LightLaneModels.sweepCode(true, i, height), LightLaneModels._sweepFrame(width, LightLaneTuning.SWEEP_DRAWN[height]));
-                LightLaneModels._load(LightLaneModels.sweepCode(false, i, height), LightLaneModels._sweepRay(width, LightLaneTuning.SWEEP_DRAWN[height]));
+                const drawn = LightLaneTuning.SWEEP_DRAWN[height];
+                LightLaneModels._load(LightLaneModels.sweepCode(true, i, height), LightLaneModels._sweepFrame(width, drawn, height));
+                LightLaneModels._load(LightLaneModels.sweepLineCode(i, height), LightLaneModels._sweepLine(width, drawn, height));
+                LightLaneModels._load(LightLaneModels.sweepCode(false, i, height), LightLaneModels._sweepRay(width, drawn));
             }
         });
         // The obstacles: one size of lines at any distance (user request: no sudden change as they come near; the
@@ -77,6 +80,12 @@ class LightLaneModels {
             }
         }
         LightLaneModels._load(LightLaneModels.COIN, LightLaneModels._coin());
+        // The bonuses (gameplay § 11.2), the shield around the runner, the magnet's ring under it.
+        for (const type of Object.keys(LightLaneModels.BONUS_ICONS)) {
+            LightLaneModels._load(LightLaneModels.bonusCode(type), LightLaneModels._bonus(LightLaneModels.BONUS_ICONS[type]));
+        }
+        LightLaneModels._load(LightLaneModels.SHIELD, LightLaneModels._shield());
+        LightLaneModels._load(LightLaneModels.MAGNET_RING, LightLaneModels._magnetRing());
         for (const [name, rgb] of Object.entries(LightLaneModels.SHARD_COLORS)) {
             LightLaneModels._load(LightLaneModels.SHARD + name, LightLaneModels._shard(color[rgb]));
         }
@@ -247,9 +256,26 @@ class LightLaneModels {
     }
 
     /**
+     * @param {int}    wide   - 0: 3 lanes, 1: 5 lanes
+     * @param {string} height - 'low' or 'high' (SWEEP_DRAWN key)
+     * @returns {string} the code of a sweep warning's line on the way through (blinking)
+     */
+    static sweepLineCode(wide, height) {
+        return (LightLaneModels.SWEEP_LINE + LightLaneModels.SWEEP_LANES[wide] + height);
+    }
+
+    /**
+     * @param {string} type - a BONUS_TYPES key
+     * @returns {string} the code of its object
+     */
+    static bonusCode(type) {
+        return (LightLaneModels.BONUS + type.charAt(0).toUpperCase() + type.slice(1));
+    }
+
+    /**
      * @param {LightLaneEntity} entity - an obstacle
      * @param {boolean}         blink  - the warnings' blink is on (a stalker announcing its move)
-     * @returns {string|null} the code of its object, null for a gap (drawn as its holed tile) or a bonus (step 12)
+     * @returns {string|null} the code of its object, null for a gap (drawn as its holed tile)
      */
     static obstacleCode(entity, blink = true) {
         switch (entity.getKind()) {
@@ -261,6 +287,8 @@ class LightLaneModels {
                 return LightLaneModels.blockCode(entity.getCode());
             case LightLaneEntity.COIN:
                 return LightLaneModels.COIN;
+            case LightLaneEntity.BONUS:
+                return LightLaneModels.bonusCode(entity.getCode());
             case LightLaneEntity.PROWLER:
                 return LightLaneModels.PROWLER;
             case LightLaneEntity.STALKER:
@@ -957,17 +985,115 @@ class LightLaneModels {
         return b.data();
     }
 
-    // A sweep's warning frame (art § 5.2): WARN lines around `width` × [y0, y1], in the plane z = 0.
-    static _sweepFrame(width, [y0, y1]) {
-        const w    = (width / 2);
-        const h    = LightLaneTuning.TILE_THICKNESS;
-        const line = LightLaneTuning.LINE_SIZE;
-        const rgb  = LightLaneTuning.COLOR.WARN;
-        const b    = new LightLaneObjectBuilder();
-        b.bar([-w, (h + y0), 0], [w, (h + y0), 0], line, rgb, [0, 0, -1]);
-        b.bar([-w, (h + y1), 0], [w, (h + y1), 0], line, rgb, [0, 0, -1]);
+    // A sweep's warning frame (art § 5.2): WARN lines around `width` × [y0, y1], in the plane z = 0, but the one on the
+    // way through (_sweepLine, apart: it blinks).
+    static _sweepFrame(width, [y0, y1], height) {
+        const w      = (width / 2);
+        const h      = LightLaneTuning.TILE_THICKNESS;
+        const line   = LightLaneTuning.LINE_SIZE;
+        const rgb    = LightLaneTuning.COLOR.WARN;
+        const steady = ((height === LightLaneModels.SWEEP_LOW) ? y0 : y1);
+        const b      = new LightLaneObjectBuilder();
+        b.bar([-w, (h + steady), 0], [w, (h + steady), 0], line, rgb, [0, 0, -1]);
         b.bar([-w, (h + y0), 0], [-w, (h + y1), 0], line, rgb, [0, 0, -1]);
         b.bar([w, (h + y0), 0], [w, (h + y1), 0], line, rgb, [0, 0, -1]);
+
+        return b.data();
+    }
+
+    // A sweep warning's line on the way through (user decision): over a low ray its top one (jump), under a high ray its
+    // bottom one (slide); WARN, in the plane z = 0.
+    static _sweepLine(width, [y0, y1], height) {
+        const w = (width / 2);
+        const y = (LightLaneTuning.TILE_THICKNESS + ((height === LightLaneModels.SWEEP_LOW) ? y1 : y0));
+        const b = new LightLaneObjectBuilder();
+        b.bar([-w, y, 0], [w, y, 0], LightLaneTuning.LINE_SIZE, LightLaneTuning.COLOR.WARN, [0, 0, -1]);
+
+        return b.data();
+    }
+
+    /**
+     * A bonus (art § 5.2): a hexagonal prism standing, BONUS_SIZE [across and high, deep], its sides BODY_TOP, its
+     * front and back each with the hexagon's outline and the pictogram in flat COLOR.BONUS strips (seen right way round from
+     * either side as it spins); its bottom at the origin.
+     *
+     * @param {number[][][]} icon - polylines [[x, y], ...] around the hexagon's centre, m
+     */
+    static _bonus(icon) {
+        const [size, depth] = LightLaneTuning.BONUS_SIZE;
+        const radius  = (size / 2);
+        const centre  = [0, radius, 0];
+        const angle   = (k) => (Math.PI * (0.5 + (k / 3)));
+        const hexagon = [0, 1, 2, 3, 4, 5].map((k) => [(radius * Math.cos(angle(k))), (radius + (radius * Math.sin(angle(k)))), 0]);
+        const b       = new LightLaneObjectBuilder();
+        const d       = (depth / 2);
+        const rgb     = LightLaneTuning.COLOR.BONUS;
+        for (const side of [-1, 1]) {
+            b.facing(hexagon.map(([x, y]) => [x, y, (side * d)]), centre, LightLaneTuning.COLOR.BODY_TOP);
+        }
+        for (let k = 0; k < 6; k++) {
+            const [x0, y0] = hexagon[k];
+            const [x1, y1] = hexagon[(k + 1) % 6];
+            b.facing([[x0, y0, -d], [x1, y1, -d], [x1, y1, d], [x0, y0, d]], centre, LightLaneTuning.COLOR.BODY_TOP);
+        }
+        const width = LightLaneModels.BONUS_STRIP;
+        for (const side of [-1, 1]) {
+            const z = (side * (d + LightLaneModels.BONUS_LIFT));
+            // Seen from the back, x runs the other way: the pictogram mirrored there reads the same; scaled to the prism.
+            const scale = (size / LightLaneModels.BONUS_ICON_SIZE);
+            const place = ([x, y]) => [(-side * x * scale), (radius + (y * scale)), z];
+            const inner = (radius - (width / 2));
+            const ring  = [0, 1, 2, 3, 4, 5, 0].map((k) => [((inner / scale) * Math.cos(angle(k))), ((inner / scale) * Math.sin(angle(k)))]);
+            for (const polyline of [ring, ...icon]) {
+                for (let k = 0; (k + 1) < polyline.length; k++) {
+                    LightLaneModels._strip(b, place(polyline[k]), place(polyline[k + 1]), width, rgb, [0, radius, 0]);
+                }
+            }
+        }
+
+        return b.data();
+    }
+
+    // A flat glowing strip `width` wide from p to q in the plane z of both, facing away from `inside`.
+    static _strip(b, p, q, width, rgb, inside) {
+        const dx = (q[0] - p[0]);
+        const dy = (q[1] - p[1]);
+        const k  = ((width / 2) / Math.hypot(dx, dy));
+        const nx = (-dy * k);
+        const ny = (dx * k);
+        b.facing([[(p[0] + nx), (p[1] + ny), p[2]], [(q[0] + nx), (q[1] + ny), q[2]], [(q[0] - nx), (q[1] - ny), q[2]], [(p[0] - nx), (p[1] - ny), p[2]]], inside, rgb, true);
+    }
+
+    // The shield around the runner (art § 5.2): an icosahedron of SHIELD_RADIUS, AID see-through and additive, without
+    // glow (the bloom's halo made a white blob that hid the runner); its centre at the origin.
+    static _shield() {
+        const t      = ((1 + Math.sqrt(5)) / 2);
+        const scale  = (LightLaneTuning.SHIELD_RADIUS / Math.hypot(1, t));
+        const p      = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]]
+            .map(([x, y, z]) => [(x * scale), (y * scale), (z * scale)]);
+        const faces  = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+            [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+        const color  = [...LightLaneTuning.COLOR.AID, LightLaneTuning.SHIELD_ALPHA];
+        const b      = new LightLaneObjectBuilder();
+        for (const [i, j, k] of faces) {
+            b.facing([p[i], p[j], p[k]], [0, 0, 0], color, false, true);
+        }
+
+        return b.data();
+    }
+
+    // The magnet's ring on the floor under the runner (art § 5.2): MAGNET_RING_SEGMENTS flat AID strips around
+    // MAGNET_RING_RADIUS, FLOOR_LIFT over the tile's top (placed as the floor marks).
+    static _magnetRing() {
+        const radius = LightLaneTuning.MAGNET_RING_RADIUS;
+        const count  = LightLaneTuning.MAGNET_RING_SEGMENTS;
+        const y      = (LightLaneTuning.TILE_THICKNESS + LightLaneTuning.FLOOR_LIFT);
+        const half   = (LightLaneTuning.LINE_SIZE / 2);
+        const b      = new LightLaneObjectBuilder();
+        const at     = (k, r) => [(r * Math.cos(2 * Math.PI * k / count)), y, (r * Math.sin(2 * Math.PI * k / count))];
+        for (let k = 0; k < count; k++) {
+            b.facing([at(k, (radius - half)), at(k, (radius + half)), at((k + 1), (radius + half)), at((k + 1), (radius - half))], [0, (y - 1), 0], LightLaneTuning.COLOR.AID, true);
+        }
 
         return b.data();
     }
@@ -1047,6 +1173,25 @@ LightLaneModels.STRIKE_BEAM = 'strikeBeam';
 // A sweep: its warning frame and its ray, by lanes (3, 5) and height.
 LightLaneModels.SWEEP_WARN = 'sweepWarn';
 LightLaneModels.SWEEP      = 'sweep';
+LightLaneModels.SWEEP_LINE = 'sweepWarnLine';
+// The low sweep (SWEEP_DRAWN key): the line on the way through is its top one; the high one's, its bottom one.
+LightLaneModels.SWEEP_LOW  = 'low';
+// The bonuses: their objects' prefix, their pictograms as polylines around the hexagon's centre (art § 5.2: ×2, the
+// U of a magnet, a hexagon, a double chevron up, a winged arrow), m; the strips' width and their lift off the faces.
+LightLaneModels.BONUS       = 'bonus';
+LightLaneModels.BONUS_STRIP = 0.06;
+LightLaneModels.BONUS_LIFT  = 0.005;
+// The size (across) the pictograms below are drawn for; a prism of another size scales them.
+LightLaneModels.BONUS_ICON_SIZE = 0.60;
+LightLaneModels.BONUS_ICONS = Object.freeze({
+    double: [[[-0.15, 0.07], [-0.03, -0.07]], [[-0.15, -0.07], [-0.03, 0.07]], [[0.02, 0.09], [0.14, 0.09], [0.14, 0.01], [0.02, -0.09], [0.14, -0.09]]],
+    magnet: [[[-0.1, 0.12], [-0.1, -0.05], [-0.05, -0.11], [0.05, -0.11], [0.1, -0.05], [0.1, 0.12]]],
+    shield: [[[0, 0.13], [0.113, 0.065], [0.113, -0.065], [0, -0.13], [-0.113, -0.065], [-0.113, 0.065], [0, 0.13]]],
+    boots:  [[[-0.12, 0.0], [0, 0.11], [0.12, 0.0]], [[-0.12, -0.11], [0, 0.0], [0.12, -0.11]]],
+    flight: [[[0, -0.13], [0, 0.13]], [[-0.07, 0.06], [0, 0.13], [0.07, 0.06]], [[-0.15, -0.01], [0, -0.07], [0.15, -0.01]]],
+});
+LightLaneModels.SHIELD      = 'shield';
+LightLaneModels.MAGNET_RING = 'magnetRing';
 LightLaneModels.SWEEP_LANES = Object.freeze(['3', '5']);
 // The enemies' shell: the roundness of its sections (1 an ellipse, lower squarer); a section's faces in order from its
 // right flank up and round (a number: a glowing band, by its side, 0 the top), and the angles of its rounded corners.
@@ -1081,7 +1226,7 @@ LightLaneModels.BLOCKS     = Object.freeze(['B3', 'B6', 'B10', 'B16']);
 LightLaneModels.BLOCK_SIDES = Object.freeze([['L', -1], ['R', 1]]);
 LightLaneModels.GAPS       = Object.freeze(['X3', 'X5']);
 // One shard object a colour (art § 5.2): name → palette code.
-LightLaneModels.SHARD_COLORS = Object.freeze({Player: 'PLAYER', Danger: 'DANGER'});
+LightLaneModels.SHARD_COLORS = Object.freeze({Player: 'PLAYER', Danger: 'DANGER', Aid: 'AID'});
 // The codes read every frame, built once (no string a frame): a block's [B3…] (with its crosses on the left, on the
 // right), a stalker's [to the left, to the right][plain, warning], a trail's [band][long, short] pieces, its tail's slices.
 LightLaneModels.BLOCK_CODES      = Object.freeze(Object.fromEntries(LightLaneModels.BLOCKS.map((code) => [code, ('block' + code.slice(1))])));

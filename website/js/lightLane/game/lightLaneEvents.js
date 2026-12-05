@@ -58,3 +58,7 @@ LightLaneEvents.DEATH   = 'death';     // value: LightLaneRunner.DEATH_*
 LightLaneEvents.START   = 'start';     // the countdown is over
 LightLaneEvents.ANNOUNCE = 'announce';  // value: a Sentinel's attack (LightLaneSentinel type), or a stalker's kind (entity: the stalker)
 LightLaneEvents.STRIKE   = 'strike';    // the Sentinel's column falls
+LightLaneEvents.BONUS      = 'bonus';      // a bonus picked up: value its type, entity the bonus
+LightLaneEvents.BONUS_END  = 'bonusEnd';   // value: the type whose time is over
+LightLaneEvents.SHIELD_HIT = 'shieldHit';  // the shield took a hit (it is gone, the runner invulnerable a while)
+LightLaneEvents.SHATTER    = 'shatter';    // entity: an element the shield broke

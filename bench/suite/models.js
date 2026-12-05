@@ -108,6 +108,27 @@ class ModelsBench {
             const ok        = ((triangles <= budget) && data.faces.every((face) => (face.pts.length === 3)) && data.faces.some((face) => (face.glow === true)));
             this._check(name + ': ' + triangles + ' triangles, budget ' + budget + ', glowing lines', ok);
         }
+        // A sweep's warning (user decision): its frame steady without the line on the way through, that line apart (over a
+        // low ray its top one, under a high ray its bottom one).
+        const tuning = built.tuning;
+        const lift   = tuning.TILE_THICKNESS;
+        const heights = (data) => [...new Set(data.faces.flatMap((face) => face.pts.map((p) => data.points[p - 1][1])))];
+        const spans  = (data) => [Math.min(...heights(data)), Math.max(...heights(data))];
+        for (const height of ['low', 'high']) {
+            const [y0, y1] = tuning.SWEEP_DRAWN[height];
+            const way      = ((height === 'low') ? y1 : y0);
+            const frame    = spans(built.models._sweepFrame(tuning.SWEEP_WIDTH[0], [y0, y1], height));
+            const line     = spans(built.models._sweepLine(tuning.SWEEP_WIDTH[0], [y0, y1], height));
+            const near     = (a, b) => (Math.abs(a - b) < (tuning.LINE_SIZE + 1e-6));
+            const lineOk   = (near(line[0], (lift + way)) && near(line[1], (lift + way)));
+            // The frame keeps its uprights from y0 to y1 and its steady line; its horizontal on the way through is gone.
+            const frameOk  = (near(frame[0], (lift + y0)) && near(frame[1], (lift + y1)));
+            const steady   = built.models._sweepFrame(tuning.SWEEP_WIDTH[0], [y0, y1], height);
+            // A face of a horizontal there: at that height and across the lanes (an upright's end cap is at it, not across).
+            const across   = (face) => (Math.max(...face.pts.map((p) => steady.points[p - 1][0])) - Math.min(...face.pts.map((p) => steady.points[p - 1][0])));
+            const wayBars  = steady.faces.filter((face) => (face.pts.every((p) => near(steady.points[p - 1][1], (lift + way))) && (across(face) > 1))).length;
+            this._check('sweep ' + height + ': its line on the way through apart (at ' + way + ' m), the frame without it', (lineOk && frameOk && (wayBars === 0)));
+        }
         vm.runInContext('LightLaneModels.load(false)', ctx);
         const over = loaded.filter(([code, triangles]) => (triangles > ModelsBench._budget(code)));
         this._check('every built object (' + loaded.length + ') within its budget' + ((over.length > 0) ? (': over ' + over.map(([code, n]) => (code + ' ' + n + '/' + ModelsBench._budget(code))).join(', ')) : ''), (over.length === 0));

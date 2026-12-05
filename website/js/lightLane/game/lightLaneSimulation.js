@@ -4,7 +4,8 @@
  * the game's), the tier and the speed of the difficulty (§ 9.1, LightLaneDifficulty), the runner (LightLaneRunner), the track
  * (LightLaneTrackGenerator), its enemies moved each step, the Sentinel (LightLaneSentinel), the collisions in the order of
  * § 5.1 (gaps and void, obstacles, enemies in relative positions, shots, pick-ups; one collision a step),
- * the score (LightLaneRunScore). The one-shot events go to getEvents(), read and emptied by the presentation. The
+ * the bonuses and their times (gameplay § 11.2: double score, magnet, shield, jump boots, flight), the score
+ * (LightLaneRunScore). The one-shot events go to getEvents(), read and emptied by the presentation. The
  * presentation reads the getters, never writes. No allocation per step once the pools are warm.
  *
  * The test mode's shield: a death is counted instead of played; a fall puts the runner back on lane 0, SHIELD_FALL_SKIP
@@ -43,6 +44,10 @@ class LightLaneSimulation {
         this._passed        = 0;      // the gallery's items passed this run (gameplay § 14), a bit each (GALLERY_ITEMS)
         this._sentinelSeen  = false;  // the Sentinel's pass under way was seen
         this._pending       = [];     // orders received, handed to the next running step
+        // The bonuses (BONUS_TYPES): their time left (0: off), the run time they came on (the HUD's order).
+        this._bonusLeft     = LightLaneSimulation._byBonus();
+        this._bonusStart    = LightLaneSimulation._byBonus();
+        this._invulnerable  = 0;      // time left of nothing touching the runner, after the shield took a hit
         // Boxes reused every step.
         this._sweep         = {x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0};
         this._before        = {x0: 0, x1: 0, y0: 0, y1: 0, z0: 0, z1: 0};
@@ -53,8 +58,8 @@ class LightLaneSimulation {
     /**
      * A new run: everything back to its start, the countdown of a new run.
      *
-     * @param {{tier?: int, seed?: int, track?: object[]|null, shield?: boolean, speed?: number|null, locked?: boolean}} options -
-     *        speed: the test mode's fixed speed; locked: the bench's locked tier (its speed fixed)
+     * @param {{tier?: int, seed?: int, track?: object[]|null, shield?: boolean, speed?: number|null, bonus?: string|null, locked?: boolean}} options -
+     *        speed: the test mode's fixed speed; bonus: the test mode's bonus type; locked: the bench's locked tier (its speed fixed)
      */
     newRun(options = {}) {
         const tier = (options.tier ?? 0);
@@ -75,11 +80,16 @@ class LightLaneSimulation {
         this._shieldDeaths  = 0;
         this._passed        = 0;
         this._sentinelSeen  = false;
+        this._invulnerable  = 0;
+        for (const type of LightLaneSimulation.BONUSES) {
+            this._bonusLeft[type]  = 0;
+            this._bonusStart[type] = 0;
+        }
         this._score.reset();
         this._events.clear();
         const seed          = (options.seed ?? LightLaneRandom.freshSeed());
         // The bench's locked tier (generation § 8.3): its catalogue and its speed, fixed.
-        this._generator.lockTier((options.locked === true) ? tier : null).setFixedSpeed(options.speed ?? null);
+        this._generator.lockTier((options.locked === true) ? tier : null).setFixedSpeed(options.speed ?? null).setBonusType(options.bonus ?? null);
         this._generator.reset(seed, this._z, (options.track ?? null));
         this._sentinel.reset(seed);
         this._generator.update(this._z);
@@ -249,6 +259,11 @@ class LightLaneSimulation {
         this._stumbled     = other._stumbled;
         this._passed       = other._passed;
         this._sentinelSeen = other._sentinelSeen;
+        this._invulnerable = other._invulnerable;
+        for (const type of LightLaneSimulation.BONUSES) {
+            this._bonusLeft[type]  = other._bonusLeft[type];
+            this._bonusStart[type] = other._bonusStart[type];
+        }
         this._pending.length = 0;
         for (const order of other._pending) {
             this._pending.push(order);
@@ -260,6 +275,35 @@ class LightLaneSimulation {
         this._events.clear();
 
         return this;
+    }
+
+    /**
+     * @param {string} type - a BONUS_TYPES key
+     * @returns {number} its time left, s (0: off)
+     */
+    getBonusLeft(type) {
+        return this._bonusLeft[type];
+    }
+
+    /**
+     * @param {string} type - a BONUS_TYPES key
+     * @returns {boolean} it is on
+     */
+    isBonusOn(type) {
+        return (this._bonusLeft[type] > 0);
+    }
+
+    /**
+     * @param {string} type - a BONUS_TYPES key, on
+     * @returns {number} the run time it came on (picked up again, it keeps its place)
+     */
+    getBonusStart(type) {
+        return this._bonusStart[type];
+    }
+
+    // Nothing touches the runner a while after the shield took a hit.
+    isInvulnerable() {
+        return (this._invulnerable > 0);
     }
 
     /**
@@ -314,7 +358,8 @@ class LightLaneSimulation {
         }
     }
 
-    // A running step, in the order of gameplay § 5.1: move, gaps, obstacles, pick-ups.
+    // A running step, in the order of gameplay § 5.1: move, gaps, obstacles, pick-ups; the bonuses' times. Flying high
+    // (above FLIGHT_SAFE), nothing touches the runner.
     _run(dt) {
         const runner = this._runner;
         this._savePrevious();
@@ -325,15 +370,100 @@ class LightLaneSimulation {
         const metres = (this._speed * runner.getSpeedFactor() * dt);
         this._z        += metres;
         this._distance += metres;
-        this._score.addDistance(metres, false);
+        this._score.addDistance(metres, this.isBonusOn(LightLaneSimulation.DOUBLE));
         this._generator.update(this._z);
         this._moveEnemies(runner.getSpeedFactor());
         this._stumbled = false;
-        if (this._checkGaps() || this._checkObstacles() || this._checkEnemies() || this._checkTrails() || this._checkShots(dt)) {
+        const high     = (runner.isFlying() && (runner.getY() > LightLaneTuning.FLIGHT_SAFE));
+        if (this._checkGaps() || (!high && (this._checkObstacles() || this._checkEnemies() || this._checkTrails())) || this._checkShots(dt, high)) {
             return;
         }
-        this._checkCoins();
+        this._pullCoins(dt, metres);
+        this._checkPickUps();
         this._checkPassed();
+        this._tickBonuses(dt);
+    }
+
+    // The bonuses' times run out (the shield's taken by a hit, elsewhere): the boots come off.
+    _tickBonuses(dt) {
+        this._invulnerable = Math.max(0, (this._invulnerable - dt));
+        for (const type of LightLaneSimulation.BONUSES) {
+            if (this._bonusLeft[type] <= 0) {
+                continue;
+            }
+            this._bonusLeft[type] -= dt;
+            if (this._bonusLeft[type] > 0) {
+                continue;
+            }
+            this._bonusLeft[type] = 0;
+            if (type === LightLaneSimulation.BOOTS) {
+                this._runner.setBoots(false);
+            }
+            this._events.add(LightLaneEvents.BONUS_END, type);
+        }
+    }
+
+    // A bonus picked up (gameplay § 11.2): its time from the start again; the boots on, the flight started.
+    _startBonus(type) {
+        if (this._bonusLeft[type] <= 0) {
+            this._bonusStart[type] = this._runTime;
+        }
+        this._bonusLeft[type] = LightLaneTuning.BONUS_TIME[type];
+        if (type === LightLaneSimulation.BOOTS) {
+            this._runner.setBoots(true);
+        }
+        if (type === LightLaneSimulation.FLIGHT) {
+            this._runner.startFlight();
+        }
+    }
+
+    /**
+     * The shield, or the time after it when nothing touches the runner (gameplay § 11.2): what would kill or make stumble
+     * is taken; the shield is then gone and the runner invulnerable for SHIELD_INVULNERABLE. A fall is not taken.
+     *
+     * @returns {boolean} the hit is taken
+     */
+    _shielded() {
+        if (this._invulnerable > 0) {
+            return true;
+        }
+        if (this._bonusLeft[LightLaneSimulation.SHIELD] <= 0) {
+            return false;
+        }
+        this._bonusLeft[LightLaneSimulation.SHIELD] = 0;
+        this._invulnerable = LightLaneTuning.SHIELD_INVULNERABLE;
+        this._events.add(LightLaneEvents.SHIELD_HIT);
+
+        return true;
+    }
+
+    // An element hit under the shield: from the side, the lane change goes back (the element stays); else it shatters.
+    _ward(entity, entry) {
+        if (entry === LightLaneCollision.SIDE) {
+            this._runner.cancelLaneChange();
+            return;
+        }
+        entity.shatter();
+        this._events.add(LightLaneEvents.SHATTER, null, entity);
+    }
+
+    // The magnet (gameplay § 11.2): a coin within MAGNET_ACROSS across and MAGNET_AHEAD ahead flies to the runner's centre
+    // at MAGNET_SPEED relative; once caught it keeps flying, the magnet over or not.
+    _pullCoins(dt, metres) {
+        const magnet = this.isBonusOn(LightLaneSimulation.MAGNET);
+        const runner = this._runner;
+        const x      = runner.getX();
+        const y      = (runner.getY() + (runner.getHeight() / 2));
+        for (const entity of this._generator.getActive()) {
+            if ((entity.getKind() !== LightLaneEntity.COIN) || entity.isTaken()) {
+                continue;
+            }
+            const dz = (entity.getZ() - this._z);
+            if (!entity.isPulled() && !(magnet && (Math.abs(entity.getX() - x) <= LightLaneTuning.MAGNET_ACROSS) && (dz > 0) && (dz <= LightLaneTuning.MAGNET_AHEAD))) {
+                continue;
+            }
+            entity.pull(x, y, this._z, metres, (LightLaneTuning.MAGNET_SPEED * dt));
+        }
     }
 
     // The gallery's items passed alive (gameplay § 14): an element's back behind the runner (an element already hit, under
@@ -441,6 +571,11 @@ class LightLaneSimulation {
             const beside  = (this._previous.z >= entity.getPrevTrailStart());
             const crossed = (beside && (((this._previous.x - entity.trailX(this._previous.z)) * side) < 0));
             if ((Math.abs(side) < reach) || crossed) {
+                // Under the shield the bike and its trail shatter.
+                if (this._shielded()) {
+                    this._ward(entity, LightLaneCollision.FRONT);
+                    return false;
+                }
                 entity.markHit();
                 this._kill(LightLaneRunner.DEATH_SHOCK);
                 return true;
@@ -450,13 +585,18 @@ class LightLaneSimulation {
         return false;
     }
 
-    // The Sentinel's pass starts where the generator planned it; its shots (gameplay § 7): a strike kills (a shock),
-    // a sweep makes stumble (the lane change goes on).
-    _checkShots(dt) {
-        if (this._generator.takeSentinel(this._z)) {
-            this._sentinel.start(this._runner.getX());
+    // The Sentinel's pass starts where the generator planned it (its number of attacks by that place); its shots
+    // (gameplay § 7): a strike kills (a shock), a sweep makes stumble (the lane change goes on); `high`: flying above
+    // them (none is ever planned there), nothing touches.
+    _checkShots(dt, high) {
+        const at = this._generator.takeSentinel(this._z);
+        if (at !== null) {
+            this._sentinel.start(this._runner.getX(), at);
         }
         const outcome = this._sentinel.step(dt, this._runner, this._events);
+        if (high || (outcome === null) || this._shielded()) {
+            return false;
+        }
         if (outcome === LightLaneSentinel.KILL) {
             this._kill(LightLaneRunner.DEATH_SHOCK);
             return true;
@@ -527,6 +667,10 @@ class LightLaneSimulation {
         if (outcome === LightLaneCollision.IGNORE) {
             return false;
         }
+        if (this._shielded()) {
+            this._ward(entity, entry);
+            return false;
+        }
         if (outcome === LightLaneCollision.DEATH) {
             entity.markHit();
             this._kill(LightLaneRunner.DEATH_SHOCK);
@@ -561,15 +705,23 @@ class LightLaneSimulation {
         return false;
     }
 
-    _checkCoins() {
+    // Coins and bonuses whose centre comes into the runner's box widened by COIN_REACH (gameplay § 11).
+    _checkPickUps() {
         const runner = this._runner;
         const reach  = LightLaneCollision.runnerBox(this._reach, runner.getX(), runner.getY(), runner.getHeight(), this._previous.z, this._z, LightLaneTuning.COIN_REACH);
         for (const entity of this._generator.getActive()) {
-            if ((entity.getKind() === LightLaneEntity.COIN) && !entity.isTaken() && LightLaneCollision.picks(reach, entity)) {
-                entity.take(this._runTime, (entity.getZ() - this._z));
-                this._score.addCoin(LightLaneTuning.COIN_POINTS, false);
-                this._events.add(LightLaneEvents.COIN, null, entity);
+            const kind = entity.getKind();
+            if (((kind !== LightLaneEntity.COIN) && (kind !== LightLaneEntity.BONUS)) || entity.isTaken() || !LightLaneCollision.picks(reach, entity)) {
+                continue;
             }
+            entity.take(this._runTime, (entity.getZ() - this._z));
+            if (kind === LightLaneEntity.BONUS) {
+                this._startBonus(entity.getCode());
+                this._events.add(LightLaneEvents.BONUS, entity.getCode(), entity);
+                continue;
+            }
+            this._score.addCoin(LightLaneTuning.COIN_POINTS, this.isBonusOn(LightLaneSimulation.DOUBLE));
+            this._events.add(LightLaneEvents.COIN, null, entity);
         }
     }
 
@@ -620,6 +772,16 @@ class LightLaneSimulation {
         }
     }
 
+    // A value for each bonus type, 0.
+    static _byBonus() {
+        const values = {};
+        for (const type of LightLaneSimulation.BONUSES) {
+            values[type] = 0;
+        }
+
+        return values;
+    }
+
     _savePrevious() {
         const runner          = this._runner;
         this._previous.x      = runner.getX();
@@ -657,6 +819,13 @@ LightLaneSimulation.RUNNING   = 'running';
 LightLaneSimulation.DYING     = 'dying';
 LightLaneSimulation.GAME_OVER = 'gameOver';
 LightLaneSimulation.GO        = 'go';
+// The bonus types (BONUS_TYPES), and those the simulation acts on.
+LightLaneSimulation.BONUSES = Object.freeze(Object.keys(LightLaneTuning.BONUS_TIME));
+LightLaneSimulation.DOUBLE  = 'double';
+LightLaneSimulation.MAGNET  = 'magnet';
+LightLaneSimulation.SHIELD  = 'shield';
+LightLaneSimulation.BOOTS   = 'boots';
+LightLaneSimulation.FLIGHT  = 'flight';
 // The gallery's item of each kind of element (gameplay § 14), and of the Sentinel and the runner.
 LightLaneSimulation.GALLERY_KINDS    = Object.freeze({
     [LightLaneEntity.HURDLE]:  'hurdle',

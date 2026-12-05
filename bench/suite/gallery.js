@@ -108,7 +108,8 @@ async function run() {
     await stored.unlock(bit('bike'));
     c.check('store: a later call writes it', (stored.isUnlocked('bike') && store.records.has('bike')));
 
-    // The base's upgrades (tech § 6): from version 1 the gallery's store only; from nothing, all three.
+    // The base's upgrades (tech § 6): from version 1 the gallery's and the wallet's stores, from version 2 the wallet's;
+    // from nothing, all four.
     const ctx = vm.createContext({Object, Array, Error, Promise});
     for (const file of ['js/webapp/appDatabaseSchema.js', 'js/webapp/appDatabaseUpgrade.js', 'js/lightLane/lightLaneDatabaseSchema.js']) {
         vm.runInContext(fs.readFileSync(path.join(WEBSITE_DIR, file), 'utf8'), ctx, {filename: file});
@@ -124,8 +125,9 @@ async function run() {
 
         return names.join(',');
     };
-    c.check('upgrade: from version 1, the gallery\'s store only', ((await created(1)) === 'gallery'), await created(1));
-    c.check('upgrade: from nothing, the three stores', ((await created(0)) === 'setting,score,gallery'), await created(0));
+    c.check('upgrade: from version 1, the gallery\'s and the wallet\'s stores', ((await created(1)) === 'gallery,wallet'), await created(1));
+    c.check('upgrade: from version 2, the wallet\'s store only', ((await created(2)) === 'wallet'), await created(2));
+    c.check('upgrade: from nothing, the four stores', ((await created(0)) === 'setting,score,gallery,wallet'), await created(0));
 
     return c.failures;
 }

@@ -27,10 +27,12 @@ class LightLaneMenuNavigator {
             .then(() => lightLaneSettings.init(this._database))
             .then(() => lightLaneScores.init(this._database))
             .then(() => lightLaneGallery.init(this._database).load())
+            .then(() => lightLaneWallet.init(this._database).load())
             .then(() => true, (error) => {
                 console.warn('LightLaneMenuNavigator - storage unavailable: ' + error.message);
                 lightLaneScores.init(null);
                 lightLaneGallery.init(null);
+                lightLaneWallet.init(null);
                 return false;
             })
             .then((storageReady) => {

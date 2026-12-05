@@ -1,18 +1,20 @@
 /**
  * The Sentinel (gameplay § 7), in the simulation: a pass started when the runner reaches the z the generator planned
  * (LightLaneTrackGenerator.takeSentinel): it arrives from behind and above (S-curve), stays ahead of the runner over
- * its lane, attacks three times, then leaves. One attack at a time:
+ * its lane, attacks (three times, one more every SENTINEL_ATTACKS_EVERY metres: LightLaneDifficulty.sentinelAttacks; its
+ * presence lengthened as much), then leaves. One attack at a time:
  * - strike (red, deadly): the lane the runner is on (its lane of arrival in a lane change) is marked, then a column
  *   falls on it: deadly when the runner's box is within ±STRIKE_HALF_WIDTH of the lane's centre, whatever its height;
  * - sweep (orange, low or high): a frame announces it ahead, then a ray comes at SWEEP_SPEED relative: a stumble when it
- *   crosses the runner's box at its height (jump a low one, slide under a high one).
+ *   crosses the runner's box at its height (jump a low one, slide under a high one); its frame's line on the way through
+ *   blinks (the presentation).
  * Positions relative to the runner, who keeps running: the step reads the runner's z. Its own random source (seeded from
  * the run's) draws the attacks. No box of its own: nothing touches it. No allocation per step.
  */
 class LightLaneSentinel {
     constructor() {
         this._random    = new LightLaneRandom(0);
-        this._attacks   = [null, null, null];   // the pass's attack types
+        this._attacks   = new Array(LightLaneTuning.SENTINEL_ATTACKS_MAX).fill(null);   // the pass's attack types
         this.reset(0);
     }
 
@@ -34,9 +36,9 @@ class LightLaneSentinel {
         this._aimX      = 0;       // a strike's lane centre
         this._sweepD    = 0;       // a sweep's ray, z relative to the runner
         this._hit       = false;   // the attack under way has done its harm
-        this._attacks[0] = null;
-        this._attacks[1] = null;
-        this._attacks[2] = null;
+        this._count     = LightLaneTuning.SENTINEL_ATTACKS_BASE;   // the pass's attacks
+        this._presence  = LightLaneTuning.SENTINEL_PRESENT;        // how long it stays, s
+        this._attacks.fill(null);
 
         return this;
     }
@@ -59,6 +61,8 @@ class LightLaneSentinel {
         this._aimX      = other._aimX;
         this._sweepD    = other._sweepD;
         this._hit       = other._hit;
+        this._count     = other._count;
+        this._presence  = other._presence;
         for (let i = 0; i < this._attacks.length; i++) {
             this._attacks[i] = other._attacks[i];
         }
@@ -67,18 +71,22 @@ class LightLaneSentinel {
     }
 
     /**
-     * A pass starts: its three attacks drawn (strike STRIKE_CHANCE, else a sweep, never two sweeps of the same height in
-     * a row).
+     * A pass starts: its attacks drawn (strike STRIKE_CHANCE, else a sweep, never two sweeps of the same height in a row),
+     * as many as its place calls for.
      *
      * @param {number} runnerX
+     * @param {number} z       - where the pass was planned (its number of attacks)
      */
-    start(runnerX) {
-        this._phase  = LightLaneSentinel.ARRIVE;
-        this._time   = 0;
-        this._x      = runnerX;
-        this._attack = null;
-        this._index  = -1;
-        for (let i = 0; i < this._attacks.length; i++) {
+    start(runnerX, z = 0) {
+        this._phase    = LightLaneSentinel.ARRIVE;
+        this._time     = 0;
+        this._x        = runnerX;
+        this._attack   = null;
+        this._index    = -1;
+        this._count    = LightLaneDifficulty.sentinelAttacks(z);
+        this._presence = (LightLaneTuning.SENTINEL_PRESENT + LightLaneDifficulty.sentinelExtraTime(this._count));
+        this._attacks.fill(null);
+        for (let i = 0; i < this._count; i++) {
             let type = LightLaneSentinel.STRIKE;
             if (!this._random.chance(LightLaneTuning.STRIKE_CHANCE)) {
                 type = ((this._random.chance(LightLaneTuning.SWEEP_LOW_CHANCE)) ? LightLaneSentinel.SWEEP_LOW : LightLaneSentinel.SWEEP_HIGH);
@@ -110,8 +118,7 @@ class LightLaneSentinel {
         if (this._phase !== LightLaneSentinel.PRESENT) {
             return null;
         }
-        const attacks = LightLaneTuning.SENTINEL_ATTACKS;
-        if (((this._index + 1) < attacks.length) && (this._time >= attacks[this._index + 1])) {
+        if (((this._index + 1) < this._count) && (this._time >= LightLaneSentinel.attackTime(this._index + 1))) {
             this._index++;
             this._attack  = this._attacks[this._index];
             this._attackT = 0;
@@ -131,6 +138,24 @@ class LightLaneSentinel {
 
     isActive() {
         return (this._phase !== LightLaneSentinel.AWAY);
+    }
+
+    // The pass's attacks.
+    getAttackCount() {
+        return this._count;
+    }
+
+    // How long it stays over the track between its arrival and its departure, s.
+    getPresence() {
+        return this._presence;
+    }
+
+    /**
+     * @param {int} index - an attack of a pass, from 0
+     * @returns {number} when it starts, s into the presence
+     */
+    static attackTime(index) {
+        return (LightLaneTuning.SENTINEL_ATTACK_FIRST + (index * LightLaneTuning.SENTINEL_ATTACK_STEP));
     }
 
     // Its centre (the wing's), x and y; z relative to the runner.
@@ -172,9 +197,9 @@ class LightLaneSentinel {
         if ((this._phase === LightLaneSentinel.ARRIVE) && (this._time >= LightLaneTuning.SENTINEL_ARRIVE)) {
             this._phase = LightLaneSentinel.PRESENT;
             this._time -= LightLaneTuning.SENTINEL_ARRIVE;
-        } else if ((this._phase === LightLaneSentinel.PRESENT) && (this._time >= LightLaneTuning.SENTINEL_PRESENT)) {
+        } else if ((this._phase === LightLaneSentinel.PRESENT) && (this._time >= this._presence)) {
             this._phase  = LightLaneSentinel.LEAVE;
-            this._time  -= LightLaneTuning.SENTINEL_PRESENT;
+            this._time  -= this._presence;
             this._attack = null;
         } else if ((this._phase === LightLaneSentinel.LEAVE) && (this._time >= LightLaneTuning.SENTINEL_LEAVE_TIME)) {
             this._phase  = LightLaneSentinel.AWAY;

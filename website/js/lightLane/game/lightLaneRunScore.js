@@ -1,6 +1,7 @@
 /**
  * The score of the run under way (gameplay § 12): 1 point a metre (× 2 under the double score), the coins' points,
- * the coins picked up; the distance points kept as a float, shown rounded down.
+ * the coins picked up (a coin counts twice under the double score, user decision); the distance points kept as a float,
+ * shown rounded down.
  */
 class LightLaneRunScore {
     constructor() {
@@ -32,8 +33,9 @@ class LightLaneRunScore {
      * @param {boolean} doubled - the double score is on
      */
     addCoin(points, doubled) {
-        this._coins++;
-        this._coinPoints += (points * ((doubled) ? LightLaneTuning.SCORE_DOUBLE : 1));
+        const factor = ((doubled) ? LightLaneTuning.SCORE_DOUBLE : 1);
+        this._coins      += factor;
+        this._coinPoints += (points * factor);
 
         return this;
     }

@@ -4,7 +4,9 @@
  * - the tier locked (§ 8.3), 5 seeds × 1 000 rows for tiers 0 to 7 and 21: the 0.5 m grid, the gaps' holes, no element on
  *   a lane that does not exist, the warning zones kept clear, the sections' rules, no repetition of the last Ids, few
  *   rows left empty by the fairness check, no coin on a block or a gap; the enemies' reserved lanes clear (§ 5); the
- *   Sentinel's bridled stretches (§ 7.2): its patterns only, no section ending inside;
+ *   Sentinel's bridled stretches (§ 7.2): its patterns only, no section ending inside, as long as its attacks call for,
+ *   the plain track between two of them SENTINEL_SPACING ± its jitter; the flights (§ 7.1): only where one can be flown,
+ *   their line of coins, nothing on their landing, no enemy met over their stretch;
  * - the frequencies of the patterns against the probabilities really offered at each row (chi-square, p > 0.01);
  * - a run from the start: the first encounters, the forced first section of 5 lanes, the first bonus.
  */
@@ -70,7 +72,7 @@ function run() {
 
     // --- Locked tiers 0 to 2 ---
     for (const tier of [0, 1, 2, 3, 4, 5, 6, 7, 21]) {
-        const stats = lockedRun(Generator, Entity, Tuning, Patterns, tier);
+        const stats = lockedRun(Generator, Entity, Tuning, Patterns, Difficulty, tier);
         c.check('tier ' + tier + ': elements on the 0.5 m grid', (stats.offGrid === 0), stats.offGrid + ' off it');
         c.check('tier ' + tier + ': gaps\' holes at their tile\'s start + holeFrom', (stats.badHoles === 0), stats.badHoles + ' misplaced');
         c.check('tier ' + tier + ': no element on a missing lane', (stats.offTrack === 0), stats.offTrack + ' off the track');
@@ -90,6 +92,13 @@ function run() {
         }
         if (tier >= 6) {
             c.check('tier ' + tier + ': bridled for the Sentinel: its patterns only, no section end', ((stats.bridled > 0) && (stats.badBridled === 0) && (stats.endInBridle === 0)), stats.bridled + ' rows, ' + stats.badBridled + ' wrong, ' + stats.endInBridle + ' ends inside');
+            c.check('tier ' + tier + ': each pass bridled as long as its attacks, ' + Tuning.SENTINEL_SPACING + ' m ± ' + (Tuning.SENTINEL_SPACING_JITTER * 100) + ' % of plain track between two',
+                ((stats.passes > 1) && (stats.badBridle === 0) && (stats.badSpacing === 0)), stats.passes + ' passes, ' + stats.badBridle + ' bridled wrong, ' + stats.badSpacing + ' spaced wrong');
+        }
+        if (tier >= 1) {
+            c.check('tier ' + tier + ': flights only where one can be flown, their line of coins, nothing on their landing, no enemy met over them',
+                ((stats.flights > 0) && (stats.badFlights === 0) && (stats.flightLines === stats.flights) && (stats.inLanding === 0) && (stats.enemiesInFlight === 0)),
+                stats.flights + ' flights, ' + stats.badFlights + ' misplaced, ' + stats.flightLines + ' lines, ' + stats.inLanding + ' on a landing, ' + stats.enemiesInFlight + ' enemies');
         }
         const chi = chiSquare(stats.observed, stats.expected);
         c.check('tier ' + tier + ': pattern frequencies as offered (chi-square, p > 0.01)', (chi.p > 0.01), 'chi² ' + chi.chi2.toFixed(1) + ', df ' + chi.df + ', p ' + chi.p.toFixed(3));
@@ -115,9 +124,10 @@ function run() {
 }
 
 // The rows of a locked tier: every element and section checked, the draws recorded.
-function lockedRun(Generator, Entity, Tuning, Patterns, tier) {
+function lockedRun(Generator, Entity, Tuning, Patterns, Difficulty, tier) {
     const stats = {rows: 0, empty: 0, offGrid: 0, badHoles: 0, offTrack: 0, inWarning: 0, badSections: 0, sections: 0, fives: 0, twoFives: 0,
-        repeats: 0, badCoins: 0, outOfTier: 0, observed: new Map(), expected: new Map(), enemies: 0, inReserve: 0, coinsInReserve: 0, corridorExits: 0, bridled: 0, badBridled: 0, endInBridle: 0};
+        repeats: 0, badCoins: 0, outOfTier: 0, observed: new Map(), expected: new Map(), enemies: 0, inReserve: 0, coinsInReserve: 0, corridorExits: 0, bridled: 0, badBridled: 0, endInBridle: 0,
+        passes: 0, badBridle: 0, badSpacing: 0, flights: 0, badFlights: 0, flightLines: 0, inLanding: 0, enemiesInFlight: 0};
     for (const seed of SEEDS) {
         const generator = new Generator().lockTier(tier).reset(seed, 0, null);
         const ids       = [];
@@ -167,6 +177,8 @@ function lockedRun(Generator, Entity, Tuning, Patterns, tier) {
         const seen     = new Set();
         const sections = new Map();
         const passes   = new Map();
+        const flights  = new Map();
+        const laid     = [];
         for (let z = 0; stats.rows < (ROWS * (SEEDS.indexOf(seed) + 1)); z += 3) {
             generator.update(z);
             for (const section of generator._sections) {
@@ -175,12 +187,22 @@ function lockedRun(Generator, Entity, Tuning, Patterns, tier) {
             for (const pass of generator._sentinels) {
                 passes.set(pass.z, {z: pass.z, end: pass.end});
             }
+            for (const flight of generator._flights) {
+                if (!flights.has(flight.z)) {
+                    const air = generator.getActive().filter((e) => ((e.getKind() === Entity.COIN) && (e.getY() === Tuning.FLIGHT_COIN_HEIGHT) && (e.getZ() > flight.z) && (e.getZ() < flight.landTo)));
+                    flights.set(flight.z, {z: flight.z, landFrom: flight.landFrom, landTo: flight.landTo, enemyTo: flight.enemyTo, coins: air.length,
+                        section: {...generator.sectionAt(flight.z)}});
+                }
+            }
             for (const entity of generator.getActive()) {
                 if (seen.has(entity.getSerial())) {
                     continue;
                 }
                 seen.add(entity.getSerial());
                 checkEntity(generator, entity, Entity, Tuning, stats);
+                if (entity.isObstacle()) {
+                    laid.push({z: entity.getZ(), end: entity.getEnd(), enemy: entity.isEnemy()});
+                }
             }
         }
         // Repetition: no Id among the window before it (the window of the catalogue: 3 at most).
@@ -191,6 +213,30 @@ function lockedRun(Generator, Entity, Tuning, Patterns, tier) {
         }
         for (const section of sections.values()) {
             stats.endInBridle += ([...passes.values()].some((pass) => ((section.to > pass.z) && (section.to < pass.end))) ? 1 : 0);
+        }
+        // The passes (§ 7.2): bridled as long as their attacks call for, SENTINEL_SPACING ± its jitter of plain track
+        // between two.
+        const speed    = generator._speedAt(0);
+        const jitter   = (Tuning.SENTINEL_SPACING * Tuning.SENTINEL_SPACING_JITTER);
+        const sorted   = [...passes.values()].sort((a, b) => (a.z - b.z));
+        sorted.forEach((pass, i) => {
+            const time = (Tuning.SENTINEL_BRIDLE + Difficulty.sentinelExtraTime(Difficulty.sentinelAttacks(pass.z)));
+            stats.passes++;
+            stats.badBridle  += ((Math.abs((pass.end - pass.z) - (time * speed)) > 1e-6) ? 1 : 0);
+            const gap         = ((i > 0) ? (pass.z - sorted[i - 1].end) : null);
+            stats.badSpacing += (((gap !== null) && ((gap < (Tuning.SENTINEL_SPACING - jitter - 1e-6)) || (gap > (Tuning.SENTINEL_SPACING + jitter + 1e-6)))) ? 1 : 0);
+        });
+        // The flights (§ 7.1): in a section of 3 lanes that goes on FLIGHT_CLEAR × the speed, out of a bridled stretch and
+        // the FLIGHT_CLEAR before it; their line of coins; nothing on their landing; no enemy met over their stretch.
+        const clear = (Tuning.FLIGHT_CLEAR * speed);
+        for (const flight of flights.values()) {
+            stats.flights++;
+            const placed = ((flight.section.lanes === 3) && (flight.section.to >= (flight.z + clear))
+                && !sorted.some((pass) => (((flight.z + clear) > pass.z) && (flight.z < pass.end))));
+            stats.badFlights      += ((placed) ? 0 : 1);
+            stats.flightLines     += ((flight.coins === Tuning.FLIGHT_COINS) ? 1 : 0);
+            stats.inLanding       += laid.filter((e) => ((e.z < flight.landTo) && (e.end > flight.landFrom))).length;
+            stats.enemiesInFlight += laid.filter((e) => (e.enemy && (e.z >= flight.z) && (e.z <= flight.enemyTo))).length;
         }
         let previous = null;
         for (const section of [...sections.values()].sort((a, b) => (a.from - b.from))) {
@@ -225,7 +271,8 @@ function checkEntity(generator, entity, Entity, Tuning, stats) {
     const z    = entity.getZ();
     const lane = entity.getLane();
     if (!entity.isObstacle()) {
-        if (entity.getKind() === Entity.COIN) {
+        // A flight's coins are in the air: over any element.
+        if ((entity.getKind() === Entity.COIN) && (entity.getY() !== Tuning.FLIGHT_COIN_HEIGHT)) {
             for (const other of generator.getActive()) {
                 if (other.isEnemy() && ((other.getLane() === lane) || (other.getToLane() === lane)) && (z > other.getZ()) && (z < (other.getZ() + Tuning.ENEMY_RESERVE[1]))) {
                     stats.coinsInReserve++;

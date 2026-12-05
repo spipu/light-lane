@@ -3,7 +3,8 @@
  * its target speed, and the start of a run, where the speed rises from START_SPEED_FROM to START_SPEED_TO over the
  * first START_LENGTH metres (user request: a runner speeding up before finding its pace), quickly at first and
  * levelling off: v = from + (to − from) × (1 − (1 − s)²), s = distance / START_LENGTH. Read by the simulation (its
- * speed) and by the generator (the target speed of a row); depends on nothing but the tuning.
+ * speed) and by the generator (the target speed of a row); depends on nothing but the tuning. The Sentinel's attacks a
+ * pass grow with the distance too (gameplay § 7.1): read by the Sentinel and by the generator (its bridled stretch).
  */
 class LightLaneDifficulty {
     /**
@@ -75,5 +76,24 @@ class LightLaneDifficulty {
         }
 
         return LightLaneDifficulty.tierSpeed(LightLaneDifficulty.tierAt(distance));
+    }
+
+    /**
+     * @param {number} distance - m, where a pass of the Sentinel starts
+     * @returns {int} its attacks: SENTINEL_ATTACKS_BASE, one more every SENTINEL_ATTACKS_EVERY, SENTINEL_ATTACKS_MAX at most
+     */
+    static sentinelAttacks(distance) {
+        const more = Math.floor(Math.max(0, distance) / LightLaneTuning.SENTINEL_ATTACKS_EVERY);
+
+        return Math.min(LightLaneTuning.SENTINEL_ATTACKS_MAX, (LightLaneTuning.SENTINEL_ATTACKS_BASE + more));
+    }
+
+    /**
+     * @param {int} attacks - a pass's
+     * @returns {number} the time it lasts more than a pass of SENTINEL_ATTACKS_BASE attacks (its presence, its bridled
+     *          stretch), s
+     */
+    static sentinelExtraTime(attacks) {
+        return ((attacks - LightLaneTuning.SENTINEL_ATTACKS_BASE) * LightLaneTuning.SENTINEL_ATTACK_STEP);
     }
 }

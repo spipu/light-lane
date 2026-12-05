@@ -1,8 +1,9 @@
 /**
  * The runner's logic (gameplay § 3): its lane and the change between lanes (smoothstep over LANE_CHANGE_TIME), the
  * jump (parabola of height H over T), the fast drop, the slide (kept on under a gate), the queue of one order kept
- * ORDER_KEEP_TIME, the stumble (slower for a while, fragile for FRAGILE_TIME) and its collision box, which never depends
- * on the animation. Asks the simulation whether a lane exists and whether the standing box would cut a gate.
+ * ORDER_KEEP_TIME, the stumble (slower for a while, fragile for FRAGILE_TIME), the flight of its bonus (gameplay § 11.2:
+ * up, held, down, lane changes only) and its collision box, which never depends on the animation. Asks the simulation
+ * whether a lane exists and whether the standing box would cut a gate.
  */
 class LightLaneRunner {
     /**
@@ -33,7 +34,9 @@ class LightLaneRunner {
         this._queuedAge  = 0;
         this._slowTime   = Infinity;
         this._fragile    = 0;
-        this._boots      = false;  // set by the bonus (step 12)
+        this._boots      = false;  // the jump boots' bonus
+        this._flightTime = -1;     // < 0: not flying; else the time since the flight started
+        this._flightFrom = 0;      // the feet's height when it started
 
         return this;
     }
@@ -63,6 +66,8 @@ class LightLaneRunner {
         this._slowTime   = other._slowTime;
         this._fragile    = other._fragile;
         this._boots      = other._boots;
+        this._flightTime = other._flightTime;
+        this._flightFrom = other._flightFrom;
 
         return this;
     }
@@ -91,6 +96,7 @@ class LightLaneRunner {
             }
         }
         this._moveAcross(dt);
+        this._fly(dt, events);
         this._moveUp(dt, events);
         this._slideOn(dt);
         this._slowTime += dt;
@@ -107,17 +113,47 @@ class LightLaneRunner {
         if (this._fragile > 0) {
             return true;
         }
-        if (fromSide && (this._laneTime >= 0)) {
-            this._fromX    = this._x;
-            this._toX      = (this._originLane * LightLaneTuning.LANE_WIDTH);
-            this._laneSide = Math.sign(this._toX - this._fromX);
-            this._lane     = this._originLane;
-            this._laneTime = 0;
+        if (fromSide) {
+            this.cancelLaneChange();
         }
         this._slowTime = 0;
         this._fragile  = LightLaneTuning.FRAGILE_TIME;
 
         return false;
+    }
+
+    // A lane change under way goes back to the lane it left, from where the runner is (an entry from the side).
+    cancelLaneChange() {
+        if (this._laneTime < 0) {
+            return;
+        }
+        this._fromX    = this._x;
+        this._toX      = (this._originLane * LightLaneTuning.LANE_WIDTH);
+        this._laneSide = Math.sign(this._toX - this._fromX);
+        this._lane     = this._originLane;
+        this._laneTime = 0;
+    }
+
+    /**
+     * The flight's bonus (gameplay § 11.2): a jump or a slide under way ends, the feet rise from where they are; jumps
+     * and slides are dropped until it lands.
+     */
+    startFlight() {
+        this._flightTime = 0;
+        this._flightFrom = this._y;
+        this._jumping    = false;
+        this._fastDrop   = false;
+        this._sliding    = false;
+        this._slideTime  = 0;
+        if ((this._queued === LightLaneCommandSampler.JUMP) || (this._queued === LightLaneCommandSampler.SLIDE)) {
+            this._queued = null;
+        }
+
+        return this;
+    }
+
+    isFlying() {
+        return (this._flightTime >= 0);
     }
 
     // Back on its feet on the ground (a landing on a hurdle or a gate: it lands behind it).
@@ -203,6 +239,10 @@ class LightLaneRunner {
     }
 
     _receive(order, events) {
+        // In flight: lane changes only.
+        if (this.isFlying() && ((order === LightLaneCommandSampler.JUMP) || (order === LightLaneCommandSampler.SLIDE))) {
+            return;
+        }
         if ((order === LightLaneCommandSampler.LEFT) || (order === LightLaneCommandSampler.RIGHT)) {
             const target = (this._lane + ((order === LightLaneCommandSampler.LEFT) ? -1 : 1));
             if (!this._world.laneExists(target)) {
@@ -281,6 +321,33 @@ class LightLaneRunner {
             this._x        = this._toX;
             this._laneTime = -1;
         }
+    }
+
+    // The flight's feet (gameplay § 11.2): up to FLIGHT_HEIGHT by FLIGHT_RISE, held until FLIGHT_DESCENT, down to the
+    // ground by FLIGHT_LAND (S-curves); landed, the run goes on.
+    _fly(dt, events) {
+        if (this._flightTime < 0) {
+            return;
+        }
+        this._flightTime += dt;
+        const t      = this._flightTime;
+        const height = LightLaneTuning.FLIGHT_HEIGHT;
+        if (t < LightLaneTuning.FLIGHT_RISE) {
+            this._y = (this._flightFrom + ((height - this._flightFrom) * LightLaneRunner._ease(t / LightLaneTuning.FLIGHT_RISE)));
+        } else if (t < LightLaneTuning.FLIGHT_DESCENT) {
+            this._y = height;
+        } else if (t < LightLaneTuning.FLIGHT_LAND) {
+            this._y = (height * (1 - LightLaneRunner._ease((t - LightLaneTuning.FLIGHT_DESCENT) / (LightLaneTuning.FLIGHT_LAND - LightLaneTuning.FLIGHT_DESCENT))));
+        } else {
+            this._y          = 0;
+            this._flightTime = -1;
+            events.add(LightLaneEvents.LAND);
+        }
+    }
+
+    // 3s² − 2s³.
+    static _ease(s) {
+        return ((3 * s * s) - (2 * s * s * s));
     }
 
     _moveUp(dt, events) {

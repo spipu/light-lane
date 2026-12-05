@@ -1,6 +1,6 @@
 /**
  * The test mode (gameplay § 13), read once from the address: ?test=<options>, options separated by ",", each "name" or
- * "name:value" (seed, tier, track, script, speed, lod, pilot, shield). Active on the local host only (localhost, 127.0.0.1): on any
+ * "name:value" (seed, tier, track, script, speed, bonus, lod, pilot, shield). Active on the local host only (localhost, 127.0.0.1): on any
  * other host, the production included, the parameter is ignored without a word. Never offered by the interface; it lets
  * the runs be checked in the browser without playing: written rows, timed orders, the robot, no death.
  */
@@ -19,6 +19,7 @@ class LightLaneTestMode {
         this._shield = false;
         this._speed  = null;   // a fixed speed, m/s, or null
         this._lod    = false;  // the tiles' levels of detail shown in colours
+        this._bonus  = null;   // every bonus drawn of this type (a BONUS_TYPES key), or null
         if (!LightLaneTestMode.LOCAL_HOSTS.includes(hostname)) {
             return;
         }
@@ -56,6 +57,9 @@ class LightLaneTestMode {
     validate() {
         if ((this._tier !== null) && ((this._tier < 0) || (this._tier > LightLaneTuning.TIER_LAST))) {
             throw new Error('LightLaneTestMode - tier ' + this._tier + ' out of 0..' + LightLaneTuning.TIER_LAST);
+        }
+        if ((this._bonus !== null) && !Object.hasOwn(LightLaneTuning.BONUS_TYPES, this._bonus)) {
+            throw new Error('LightLaneTestMode - unknown bonus ' + this._bonus);
         }
         for (const row of (this._track ?? [])) {
             const pattern = LightLanePatterns.get(row.id);
@@ -122,6 +126,13 @@ class LightLaneTestMode {
         return this._speed;
     }
 
+    /**
+     * @returns {string|null} the type of every bonus drawn (where a flight cannot be flown: drawn among the others), or null
+     */
+    getBonus() {
+        return this._bonus;
+    }
+
     _read(option) {
         const colon = option.indexOf(':');
         const name  = ((colon < 0) ? option : option.slice(0, colon));
@@ -142,6 +153,9 @@ class LightLaneTestMode {
                 break;
             case 'speed':
                 this._speed = LightLaneTestMode._number(value, name);
+                break;
+            case 'bonus':
+                this._bonus = value;
                 break;
             case 'lod':
                 this._lod = true;

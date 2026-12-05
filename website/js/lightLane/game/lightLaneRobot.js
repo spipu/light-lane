@@ -5,7 +5,7 @@
  * followed by each order again ROBOT_STEP later (25 branches), each branch played ROBOT_HORIZON after the latency;
  * a death scores −ROBOT_DEATH plus the time it was put off (when every branch dies within the horizon, the longest
  * reprieve is taken: the next decisions, which see further, may find the way out a two-order branch cannot hold), a
- * stumble −ROBOT_STUMBLE, a coin +1; a first order is worth its best branch plus ROBOT_SAFETY for
+ * stumble −ROBOT_STUMBLE, a coin +1, a bonus +ROBOT_BONUS (user decision: it picks them up too); a first order is worth its best branch plus ROBOT_SAFETY for
  * each of its second orders that lives without a stumble (a choice that leaves several ways open beats one that
  * leaves a single last-moment escape: without it, the robot put off its move until its latency made it too late); the
  * best first order is given at t + ROBOT_LATENCY. Plays
@@ -20,7 +20,7 @@ class LightLaneRobot {
         this._spare   = [];
         this._orders  = [];      // the orders of a step of a copy, reused
         this._next    = 0;       // run time of the next decision
-        this._outcome = {dead: false, stumbles: 0, coins: 0, time: 0};
+        this._outcome = {dead: false, stumbles: 0, coins: 0, bonuses: 0, time: 0};
     }
 
     // A new run.
@@ -90,7 +90,7 @@ class LightLaneRobot {
             return (one.time - LightLaneTuning.ROBOT_DEATH);
         }
         const oneStumbles = one.stumbles;
-        const oneCoins    = one.coins;
+        const oneGains    = (one.coins + (LightLaneTuning.ROBOT_BONUS * one.bonuses));
         const oneTime     = one.time;
         let best          = -Infinity;
         let safe          = 0;
@@ -102,7 +102,8 @@ class LightLaneRobot {
                 continue;
             }
             const stumbles = (oneStumbles + two.stumbles);
-            best  = Math.max(best, ((oneCoins + two.coins) - (LightLaneTuning.ROBOT_STUMBLE * stumbles)));
+            const gains    = (oneGains + two.coins + (LightLaneTuning.ROBOT_BONUS * two.bonuses));
+            best  = Math.max(best, (gains - (LightLaneTuning.ROBOT_STUMBLE * stumbles)));
             safe += ((stumbles === 0) ? 1 : 0);
         }
 
@@ -112,7 +113,8 @@ class LightLaneRobot {
     /**
      * Plays a copy for `duration`: `order` given at its first step; `queued`: the orders already given, at their time.
      *
-     * @returns {{dead: boolean, stumbles: int, coins: int, time: number}} reused; time: played until the death, or all of it
+     * @returns {{dead: boolean, stumbles: int, coins: int, bonuses: int, time: number}} reused; time: played until the death,
+     *          or all of it
      */
     _play(copy, duration, order, queued) {
         const outcome  = this._outcome;
@@ -123,6 +125,7 @@ class LightLaneRobot {
         let next       = 0;
         outcome.dead     = false;
         outcome.stumbles = 0;
+        outcome.bonuses  = 0;
         outcome.time     = duration;
         for (let i = 0; i < steps; i++) {
             orders.length = 0;
@@ -135,8 +138,12 @@ class LightLaneRobot {
             copy.advance(LightLaneTuning.STEP_SECONDS, orders);
             const events = copy.getEvents();
             for (let k = 0; k < events.getCount(); k++) {
-                if (events.get(k).type === LightLaneEvents.STUMBLE) {
+                const type = events.get(k).type;
+                if (type === LightLaneEvents.STUMBLE) {
                     outcome.stumbles++;
+                }
+                if (type === LightLaneEvents.BONUS) {
+                    outcome.bonuses++;
                 }
             }
             events.clear();

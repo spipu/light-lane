@@ -13,7 +13,8 @@ class TestModeBench {
     constructor() {
         this._failures = 0;
         this._ctx      = vm.createContext({console: {warn: () => {}}, URLSearchParams, Number, Object, Error,
-            LightLaneCommandSampler: {LEFT: 'left', RIGHT: 'right', JUMP: 'jump', SLIDE: 'slide'}});
+            LightLaneCommandSampler: {LEFT: 'left', RIGHT: 'right', JUMP: 'jump', SLIDE: 'slide'},
+            LightLaneTuning: {TIER_LAST: 21, BONUS_TYPES: {double: 25, magnet: 25, shield: 20, boots: 15, flight: 15}}});
         vm.runInContext(fs.readFileSync(SOURCE, 'utf8'), this._ctx, {filename: 'lightLaneTestMode.js'});
         this._TestMode = vm.runInContext('LightLaneTestMode', this._ctx);
     }
@@ -58,6 +59,14 @@ class TestModeBench {
         });
         this._check('empty or malformed values refused (' + bad.join(' ') + ')' + ((accepted.length > 0) ? (': accepted ' + accepted.join(' ')) : ''), (accepted.length === 0));
         this._check('speed: decimals accepted', (new this._TestMode('localhost', '?test=speed:12.5').getSpeed() === 12.5));
+        this._check('bonus: every bonus of that type', (new this._TestMode('localhost', '?test=bonus:flight').validate().getBonus() === 'flight'));
+        let unknown = false;
+        try {
+            new this._TestMode('localhost', '?test=bonus:wings').validate();
+        } catch (error) {
+            unknown = true;
+        }
+        this._check('bonus: an unknown type refused', unknown);
 
         return this._failures;
     }

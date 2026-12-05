@@ -35,6 +35,7 @@ class LightLaneGame {
         this._overModal       = null;
         this._overPending     = false;   // the run is over, its score being saved
         this._passed          = 0;       // the gallery's items passed this run, as last handed to the gallery
+        this._banked          = 0;       // the run's coins already paid into the wallet
         this._animateCallback = (timestamp) => this._guard(this._animate, timestamp);
         this._onVisibility    = () => this._guard(this._visibilityChanged);
     }
@@ -92,10 +93,12 @@ class LightLaneGame {
             seed:   (test.getSeed() ?? LightLaneRandom.freshSeed()),
             track:  test.getTrack(),
             shield: test.isShield(),
-            speed:  test.getSpeed()
+            speed:  test.getSpeed(),
+            bonus:  test.getBonus()
         });
         this._overPending = false;
         this._passed      = 0;
+        this._banked      = 0;
         this._presentation.newRun();
         this._sampler.restart();
         if (this._robot !== null) {
@@ -104,8 +107,9 @@ class LightLaneGame {
         this._presentation.getEngine().resetDeltaClock();
     }
 
-    // The scene, the pause menu, the listeners and the controls go: the menus come back.
+    // The scene, the pause menu, the listeners and the controls go: the menus come back. The run's coins are kept.
     _teardown() {
+        this._bank();
         this._running = false;
         if (window[LightLaneGame.TEST_HANDLE] === this) {
             delete window[LightLaneGame.TEST_HANDLE];
@@ -146,6 +150,8 @@ class LightLaneGame {
 
     // The run stops under the menu: simulation, controls, touch controls.
     _enterPause() {
+        // Paid in now: a page closed while paused keeps them.
+        this._bank();
         this._paused       = true;
         this._pauseWasDown = true;
         this._pauseAtRoot  = false;
@@ -173,6 +179,7 @@ class LightLaneGame {
     }
 
     _restart() {
+        this._bank();
         this._closePause();
         this._paused       = false;
         this._pauseWasDown = true;
@@ -201,6 +208,7 @@ class LightLaneGame {
     // The run into the 10 best scores (if it enters them), then the modal with its rank (gameplay § 12).
     _gameOver() {
         this._unlockGallery(true);
+        this._bank();
         const simulation = this._simulation;
         const run        = {
             score:    simulation.getScore().getScore(),
@@ -213,6 +221,15 @@ class LightLaneGame {
         this._overPending = true;
         this._controls.setVirtualPadVisible(false);
         saved.then((entry) => this._guard(this._showGameOver, {run: run, entry: entry}));
+    }
+
+    // The run's coins not paid into the wallet yet (gameplay § 12, user decision): at any end of the run (game over,
+    // restart, quit, an error), and on a pause.
+    _bank() {
+        const coins  = this._simulation.getScore().getCoins();
+        const due    = (coins - this._banked);
+        this._banked = coins;
+        lightLaneWallet.add(due);
     }
 
     // What the HUD shows of the record.
@@ -242,7 +259,7 @@ class LightLaneGame {
                 this._navigator.endGameToScores((result.entry !== null) ? result.entry.id : null);
             })
             .setOnQuit(() => this.quit());
-        this._overModal.show(result.run, ((result.entry !== null) ? result.entry.rank : null), this._best.score);
+        this._overModal.show(result.run, ((result.entry !== null) ? result.entry.rank : null), this._best.score, lightLaneWallet.getCoins());
     }
 
     _replay() {

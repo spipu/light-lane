@@ -5,9 +5,9 @@
  * (LightLaneHud), the effects (LightLaneEffects), the track's tiles from pools of instances (3 or 5 lanes, holed under a
  * gap with the hole's walls beside, the warning zone's blinking red edges and chevrons), one instance per element of
  * the track (pooled by object, linked to its entity by serial; an enemy at its moving front, a stalker's floor arrow
- * while it announces its move), the Sentinel and its shots (marks, column, sweeps), the runner, its clips and its fragile
- * blink. It reads the simulation and plays its events; it never writes the simulation. Bonuses are drawn from plan
- * step 12.
+ * while it announces its move), the Sentinel and its shots (marks, column, sweeps), the bonuses (spinning; the shield
+ * around the runner, the magnet's ring under it, the elements the shield breaks shattered), the runner, its clips, its
+ * fragile and invulnerable blinks. It reads the simulation and plays its events; it never writes the simulation.
  */
 class LightLanePresentation {
     /**
@@ -61,6 +61,9 @@ class LightLanePresentation {
         this._lightRange   = (LightLaneTuning.RUNNER_LIGHT_RANGE * LightLaneTuning.RUNNER_HEIGHT / 2);
         this._light        = new Light([...LightLaneTuning.RUNNER_LIGHT_COLOR], this._lightRange, [0, 0, 0]);
         this._deathLight   = null;    // {time, duration} from a death on: the light flares, then dies down
+        this._aura         = null;    // the shield's and the magnet's instances: {shield, magnet}
+        this._runnerLight  = LightLaneTuning.LIGHT_COMPENSATION;   // the runner's render light set last
+        this._at           = [0, 0, 0];   // a burst's centre, written in place
     }
 
     /**
@@ -97,9 +100,15 @@ class LightLanePresentation {
             mark:  LightLanePresentation.instance(this._id(LightLaneModels.STRIKE_MARK + 1)),
             beam:  LightLanePresentation.instance(this._id(LightLaneModels.STRIKE_BEAM)),
             frame: LightLanePresentation.instance(this._id(LightLaneModels.sweepCode(true, 0, LightLanePresentation.LOW))),
+            line:  LightLanePresentation.instance(this._id(LightLaneModels.sweepLineCode(0, LightLanePresentation.LOW))),
             ray:   LightLanePresentation.instance(this._id(LightLaneModels.sweepCode(false, 0, LightLanePresentation.LOW))),
         };
         this._sentinel.mark.setRenderDepthBias(LightLaneTuning.FLOOR_DEPTH_BIAS);
+        this._aura = {
+            shield: LightLanePresentation.instance(this._id(LightLaneModels.SHIELD)),
+            magnet: LightLanePresentation.instance(this._id(LightLaneModels.MAGNET_RING)),
+        };
+        this._aura.magnet.setRenderDepthBias(LightLaneTuning.FLOOR_DEPTH_BIAS);
         this._effects.bind();
         this._buildDisplay();
 
@@ -169,6 +178,8 @@ class LightLanePresentation {
         this._stumbleUntil = 0;
         this._time         = 0;
         this._setFragile(false);
+        this._runnerLight  = LightLaneTuning.LIGHT_COMPENSATION;
+        this._runner.getInstance().setRenderLight(this._runnerLight);
         this._clip = null;
         this._playClip(LightLanePresentation.CLIP_IDLE, 0, true, 1);
         this._events.length = 0;
@@ -273,12 +284,18 @@ class LightLanePresentation {
                 case LightLaneEvents.STRIKE:
                     this._effects.flash(LightLaneTuning.STRIKE_FLASH);
                     break;
+                case LightLaneEvents.SHIELD_HIT:
+                    this._effects.burst(this._runnerCentre(runner), LightLaneTuning.SHARD_COUNT, LightLanePresentation.SHARD_AID);
+                    break;
+                case LightLaneEvents.SHATTER:
+                    this._effects.burst(LightLanePresentation._boxCentre(this._at, event.entity.getBox()), LightLaneTuning.SHARD_ELEMENT_COUNT, LightLanePresentation.SHARD_DANGER);
+                    break;
                 case LightLaneEvents.DEATH:
                     this._effects.flash(LightLaneTuning.DEATH_FLASH[event.value]);
                     this._deathLight = {time: 0, duration: LightLaneTuning.DYING_TIME[event.value]};
                     if (event.value === LightLaneRunner.DEATH_SHOCK) {
                         this._hidden = true;
-                        this._effects.burst([runner.getX(), (runner.getY() + (LightLaneTuning.RUNNER_HEIGHT / 2)), this._simulation.getZ()], LightLaneTuning.SHARD_COUNT, LightLanePresentation.SHARD_PLAYER);
+                        this._effects.burst(this._runnerCentre(runner), LightLaneTuning.SHARD_COUNT, LightLanePresentation.SHARD_PLAYER);
                         this._effects.shake(LightLaneTuning.DEATH_SHAKE);
                     } else if (event.value === LightLaneRunner.DEATH_FALL) {
                         this._camera.startFall();
@@ -290,7 +307,25 @@ class LightLanePresentation {
         events.clear();
     }
 
-    // The clip the runner's state calls for (art § 6.2), its pace; the fragile blink.
+    // The runner's centre, in a reused array.
+    _runnerCentre(runner) {
+        this._at[0] = runner.getX();
+        this._at[1] = (runner.getY() + (runner.getHeight() / 2));
+        this._at[2] = this._simulation.getZ();
+
+        return this._at;
+    }
+
+    // A box's centre written in `out`; its bottom at the floor at least.
+    static _boxCentre(out, box) {
+        out[0] = ((box.x0 + box.x1) / 2);
+        out[1] = ((Math.max(0, box.y0) + box.y1) / 2);
+        out[2] = ((box.z0 + box.z1) / 2);
+
+        return out;
+    }
+
+    // The clip the runner's state calls for (art § 6.2), its pace; the fragile and invulnerable blinks.
     _animateRunner(dt) {
         const simulation = this._simulation;
         const runner     = simulation.getRunner();
@@ -303,6 +338,13 @@ class LightLanePresentation {
             this._chooseRunningClip(runner, simulation.getSpeed());
         }
         this._setFragile(runner.isFragile() && ((Math.floor(this._time * LightLaneTuning.FRAGILE_BLINK_HZ * 2) % 2) === 0));
+        // Invulnerable after the shield's hit: its light alternates (art § 7).
+        const dim   = (simulation.isInvulnerable() && ((Math.floor(this._time * LightLaneTuning.INVULNERABLE_BLINK_HZ * 2) % 2) === 1));
+        const light = (LightLaneTuning.LIGHT_COMPENSATION * ((dim) ? LightLaneTuning.INVULNERABLE_DIM : 1));
+        if (light !== this._runnerLight) {
+            this._runnerLight = light;
+            this._runner.getInstance().setRenderLight(light);
+        }
         // The lean of a lane change, over the run clip.
         const lean = (LightLanePresentation.LEAN_SIGN * runner.getLaneSide() * LightLaneTuning.RUNNER_LEAN);
         this._facing[2] += ((lean - this._facing[2]) * LightLaneCamera.ease(dt, LightLaneTuning.RUNNER_LEAN_TIME));
@@ -313,7 +355,9 @@ class LightLanePresentation {
 
     _chooseRunningClip(runner, speed) {
         const fade = LightLaneTuning.FADE_SHORT_CLIP;
-        if (runner.isSliding()) {
+        if (runner.isFlying()) {
+            this._playClip(LightLanePresentation.CLIP_FLIGHT, fade, true, 1);
+        } else if (runner.isSliding()) {
             this._playClip(LightLanePresentation.CLIP_SLIDE, fade, false, 1);
         } else if (runner.isJumping()) {
             this._playClip(LightLanePresentation.CLIP_JUMP, fade, false, ((runner.hasBoots()) ? LightLaneTuning.JUMP_HIGH_PACE : 1));
@@ -382,6 +426,7 @@ class LightLanePresentation {
         this._drawSentinel();
         if (!this._hidden) {
             engine.drawInstance(this._runner.getInstance());
+            this._drawAura(runner);
         }
         this._effects.draw(engine);
         engine.drawFinish();
@@ -524,7 +569,8 @@ class LightLanePresentation {
         this._releaseTrails();
         for (const entity of this._simulation.getTrack().getActive()) {
             let code = LightLaneModels.obstacleCode(entity, blink);
-            if (code === null) {
+            // Gone: a gap (drawn as its holed tile), an element the shield shattered (and a bike's trail with it).
+            if ((code === null) || entity.isShattered()) {
                 continue;
             }
             // An enemy shows once it is within ENEMY_SHOWN (generation § 5), at its moving front.
@@ -543,14 +589,15 @@ class LightLanePresentation {
             if (entity.getKind() === LightLaneEntity.BLOCK) {
                 code = LightLaneModels.blockSideCode(entity.getCode(), ((this._camera.getX() < entity.getX()) ? -1 : 1));
             }
-            const coin   = (entity.getKind() === LightLaneEntity.COIN);
+            const kind   = entity.getKind();
+            const coin   = ((kind === LightLaneEntity.COIN) || (kind === LightLaneEntity.BONUS));
             const since  = (runTime - entity.getTakenAt());
             if (coin && entity.isTaken() && (since >= LightLaneTuning.COIN_TAKE_TIME)) {
                 continue;
             }
             const view = this._view(this._views, entity, code, frame);
             if (coin) {
-                this._placeCoin(view.instance, entity, since);
+                this._placeCoin(view.instance, entity, since, ((kind === LightLaneEntity.BONUS) ? (LightLaneTuning.BONUS_SIZE[0] / 2) : LightLaneTuning.SHAPES.COIN.halfHeight));
             } else {
                 view.instance.placeAt(entity.getX(), 0, (entity.getZ() + (entity.getLength() / 2)));
             }
@@ -744,12 +791,15 @@ class LightLanePresentation {
         const height = LightLaneSentinel.HEIGHT[attack];
         const wide   = ((this._simulation.laneExists(LightLaneTrackGenerator.OUTER)) ? 1 : 0);
         if (t < LightLaneTuning.SWEEP_WARN) {
-            if ((Math.floor(t * LightLaneTuning.SWEEP_BLINK_HZ * 2) % 2) === 1) {
-                return;
-            }
+            // The frame steady, its line on the way through blinking (user decision).
             views.frame.setObject(this._id(LightLaneModels.sweepCode(true, wide, height)));
             views.frame.placeAt(0, -LightLaneTuning.TILE_THICKNESS, (z + LightLaneTuning.SWEEP_AHEAD));
             this._engine.drawInstance(views.frame);
+            if ((Math.floor(t * LightLaneTuning.SWEEP_BLINK_HZ * 2) % 2) === 0) {
+                views.line.setObject(this._id(LightLaneModels.sweepLineCode(wide, height)));
+                views.line.placeAt(0, -LightLaneTuning.TILE_THICKNESS, (z + LightLaneTuning.SWEEP_AHEAD));
+                this._engine.drawInstance(views.line);
+            }
             return;
         }
         views.ray.setObject(this._id(LightLaneModels.sweepCode(false, wide, height)));
@@ -757,14 +807,29 @@ class LightLanePresentation {
         this._engine.drawInstance(views.ray);
     }
 
-    // A coin spins and bobs (art § 5.2); picked up, it rises and fades out (art § 7).
-    _placeCoin(instance, entity, since) {
+    // The shield around the runner while it is on, the magnet's ring under it while the magnet is (art § 5.2).
+    _drawAura(runner) {
+        const simulation = this._simulation;
+        if (simulation.isBonusOn(LightLaneSimulation.SHIELD)) {
+            const at = this._runnerCentre(runner);
+            this._aura.shield.placeAt(at[0], at[1], at[2]);
+            this._engine.drawInstance(this._aura.shield);
+        }
+        if (simulation.isBonusOn(LightLaneSimulation.MAGNET)) {
+            this._aura.magnet.placeAt(runner.getX(), -LightLaneTuning.TILE_THICKNESS, simulation.getZ());
+            this._engine.drawInstance(this._aura.magnet);
+        }
+    }
+
+    // A coin or a bonus spins and bobs (art § 5.2), drawn from its centre down by `halfHeight`; picked up, it rises and
+    // fades out (art § 7).
+    _placeCoin(instance, entity, since, halfHeight) {
         const phase = (entity.getSerial() * LightLaneTuning.COIN_BOB_PHASE_STEP);
         const bob   = (LightLaneTuning.COIN_BOB * Math.sin((2 * Math.PI * LightLaneTuning.COIN_BOB_HZ * this._time) + phase));
         const taken = ((entity.isTaken()) ? Math.min(1, (since / LightLaneTuning.COIN_TAKE_TIME)) : 0);
         // Picked up, it goes on with the runner, just before it, rising and fading (art § 7).
         const z     = ((entity.isTaken()) ? (this._simulation.getZ() + Math.max(entity.getTakenDz(), LightLaneTuning.COIN_TAKE_AHEAD)) : entity.getZ());
-        instance.placeAt(entity.getX(), ((entity.getY() - LightLaneTuning.SHAPES.COIN.halfHeight) + bob + (LightLaneTuning.COIN_TAKE_RISE * taken)), z);
+        instance.placeAt(entity.getX(), ((entity.getY() - halfHeight) + bob + (LightLaneTuning.COIN_TAKE_RISE * taken)), z);
         this._coinAngles[1] = ((LightLaneTuning.COIN_SPIN * this._time) % LightLanePresentation.FULL_TURN);
         instance.setRotation(this._coinAngles);
         instance.setRenderLight(1 - taken);
@@ -889,7 +954,10 @@ LightLanePresentation.CLIP_JUMP       = 'jump';
 LightLanePresentation.CLIP_SLIDE      = 'slide';
 LightLanePresentation.CLIP_STUMBLE    = 'stumble';
 LightLanePresentation.CLIP_FALL       = 'fall';
+LightLanePresentation.CLIP_FLIGHT     = 'flight';
 LightLanePresentation.SHARD_PLAYER    = 'Player';
+LightLanePresentation.SHARD_DANGER    = 'Danger';
+LightLanePresentation.SHARD_AID       = 'Aid';
 // Rotation about z that leans the runner towards a move to the right (Instance.setRotation's sign).
 LightLanePresentation.LEAN_SIGN       = -1;
 // The sides of a lane: left, right.
