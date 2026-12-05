@@ -156,6 +156,11 @@ class LightLaneRunner {
         return (this._flightTime >= 0);
     }
 
+    // The time since the flight began (s), -1 out of a flight.
+    getFlightTime() {
+        return this._flightTime;
+    }
+
     // Back on its feet on the ground (a landing on a hurdle or a gate: it lands behind it).
     land() {
         this._y        = 0;

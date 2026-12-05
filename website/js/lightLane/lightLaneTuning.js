@@ -544,6 +544,9 @@ LightLaneTuning.FLIGHT_RISE    = 0.6;
 LightLaneTuning.FLIGHT_DESCENT = 5.0;
 LightLaneTuning.FLIGHT_LAND    = 5.8;
 LightLaneTuning.FLIGHT_SAFE    = 3.3;
+// Its clip: the jump in slow motion, FLIGHT_CLIP_RISE of it over the rise, FLIGHT_CLIP_HOLD held up, the rest down.
+LightLaneTuning.FLIGHT_CLIP_RISE = 0.35;
+LightLaneTuning.FLIGHT_CLIP_HOLD = 0.30;
 // Its place (generation § 7.1): a section of 3 lanes that does not end within FLIGHT_CLEAR × the target speed, out of a
 // Sentinel's bridled stretch and the FLIGHT_CLEAR before it; FLIGHT_COINS coins FLIGHT_COIN_HEIGHT high over the bonus's
 // lane, FLIGHT_COIN_STEP apart from FLIGHT_COIN_FROM after it; nothing on any lane over FLIGHT_LANDING [from, to] after

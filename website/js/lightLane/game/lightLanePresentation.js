@@ -30,6 +30,7 @@ class LightLanePresentation {
         this._model        = null;
         this._clip         = null;
         this._restart      = false;   // the next clip starts again even if it is the same (a new jump, a new slide)
+        this._flying       = false;   // the runner's clip follows a flight (the jump clip from its start)
         this._stumbleUntil = 0;
         this._hidden       = false;   // the runner shattered
         this._lines        = [];      // the runner's glowing faces by group: {bonus, faces, shown} (bonus: null for the others)
@@ -180,7 +181,8 @@ class LightLanePresentation {
         this._paintLines(false);
         this._runnerLight  = LightLaneTuning.LIGHT_COMPENSATION;
         this._runner.getInstance().setRenderLight(this._runnerLight);
-        this._clip = null;
+        this._clip   = null;
+        this._flying = false;
         this._playClip(LightLanePresentation.CLIP_IDLE, 0, true, 1);
         this._events.length = 0;
         this._runner.update(0, this._events);
@@ -335,7 +337,7 @@ class LightLanePresentation {
                 this._playClip(LightLanePresentation.CLIP_FALL, LightLaneTuning.FADE_SHORT_CLIP, false, 1);
             }
         } else if (state === LightLaneSimulation.RUNNING) {
-            this._chooseRunningClip(runner, simulation.getSpeed());
+            this._chooseRunningClip(runner, simulation.getSpeed(), dt);
         }
         this._trackBonusEnds();
         this._paintLines(runner.isFragile() && ((Math.floor(this._time * LightLaneTuning.FRAGILE_BLINK_HZ * 2) % 2) === 0));
@@ -354,10 +356,15 @@ class LightLanePresentation {
         this._runner.update(dt, this._events);
     }
 
-    _chooseRunningClip(runner, speed) {
+    _chooseRunningClip(runner, speed, dt) {
         const fade = LightLaneTuning.FADE_SHORT_CLIP;
-        if (runner.isFlying()) {
-            this._playClip(LightLanePresentation.CLIP_FLIGHT, fade, true, 1);
+        const flying = runner.isFlying();
+        if (flying && !this._flying) {
+            this._restart = true;
+        }
+        this._flying = flying;
+        if (flying) {
+            this._playFlight(runner.getFlightTime(), dt);
         } else if (runner.isSliding()) {
             this._playClip(LightLanePresentation.CLIP_SLIDE, fade, false, 1);
         } else if (runner.isJumping()) {
@@ -370,6 +377,34 @@ class LightLanePresentation {
             this._runner.getPlayer().setSpeed(pace);
         }
         this._restart = false;
+    }
+
+    /**
+     * The flight: the jump clip in slow motion on the flight's path (art § 6.2), FLIGHT_CLIP_RISE of it over the rise,
+     * FLIGHT_CLIP_HOLD over the time held up, the rest over the descent; its pace set each frame so that the frame ends
+     * on the clip's time of the flight's time.
+     *
+     * @param {number} time - the time since the flight began (s)
+     * @param {number} dt - the frame's time (s)
+     */
+    _playFlight(time, dt) {
+        const rise    = LightLaneTuning.FLIGHT_RISE;
+        const descent = LightLaneTuning.FLIGHT_DESCENT;
+        const held    = (LightLaneTuning.FLIGHT_CLIP_RISE + LightLaneTuning.FLIGHT_CLIP_HOLD);
+        const next    = (time + dt);
+        let part;
+        if (next < rise) {
+            part = (LightLaneTuning.FLIGHT_CLIP_RISE * (next / rise));
+        } else if (next < descent) {
+            part = (LightLaneTuning.FLIGHT_CLIP_RISE + (LightLaneTuning.FLIGHT_CLIP_HOLD * ((next - rise) / (descent - rise))));
+        } else {
+            part = (held + ((1 - held) * Math.min(1, ((next - descent) / (LightLaneTuning.FLIGHT_LAND - descent)))));
+        }
+        this._playClip(LightLanePresentation.CLIP_JUMP, LightLaneTuning.FADE_SHORT_CLIP, false, 1);
+        const player = this._runner.getPlayer();
+        if (dt > 0) {
+            player.setSpeed(Math.max(0, (((part * this._model.getClip(LightLanePresentation.CLIP_JUMP).getDuration()) - player.getTime()) / dt)));
+        }
     }
 
     _playClip(name, fade, loop, speed) {
@@ -1029,7 +1064,6 @@ LightLanePresentation.CLIP_JUMP       = 'jump';
 LightLanePresentation.CLIP_SLIDE      = 'slide';
 LightLanePresentation.CLIP_STUMBLE    = 'stumble';
 LightLanePresentation.CLIP_FALL       = 'fall';
-LightLanePresentation.CLIP_FLIGHT     = 'flight';
 LightLanePresentation.SHARD_PLAYER    = 'Player';
 LightLanePresentation.SHARD_DANGER    = 'Danger';
 LightLanePresentation.SHARD_AID       = 'Aid';
