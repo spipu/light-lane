@@ -5,9 +5,9 @@
  * (LightLaneHud), the effects (LightLaneEffects), the track's tiles from pools of instances (3 or 5 lanes, holed under a
  * gap with the hole's walls beside, the warning zone's blinking red edges and chevrons), one instance per element of
  * the track (pooled by object, linked to its entity by serial; an enemy at its moving front, a stalker's floor arrow
- * while it announces its move), the Sentinel and its shots (marks, column, sweeps), the bonuses (spinning; the shield
- * around the runner, the magnet's ring under it, the elements the shield breaks shattered), the runner, its clips, its
- * fragile and invulnerable blinks. It reads the simulation and plays its events; it never writes the simulation.
+ * while it announces its move), the Sentinel and its shots (marks, column, sweeps), the bonuses (spinning; the magnet's
+ * ring under the runner, the runner's lines of a bonus turned green, the elements the shield breaks shattered), the
+ * runner, its clips, its fragile and invulnerable blinks. It reads the simulation and plays its events; it never writes the simulation.
  */
 class LightLanePresentation {
     /**
@@ -32,8 +32,7 @@ class LightLanePresentation {
         this._restart      = false;   // the next clip starts again even if it is the same (a new jump, a new slide)
         this._stumbleUntil = 0;
         this._hidden       = false;   // the runner shattered
-        this._glowFaces    = [];
-        this._fragileShown = false;
+        this._lines        = [];      // the runner's glowing faces by group: {bonus, faces, shown} (bonus: null for the others)
         this._time         = 0;
         this._rows         = [];      // pool slots: {row, lit, parts: [{instance, code, litable, blink}]}
         this._trackFree    = new Map();   // a track part's base code → free instances
@@ -61,7 +60,8 @@ class LightLanePresentation {
         this._lightRange   = (LightLaneTuning.RUNNER_LIGHT_RANGE * LightLaneTuning.RUNNER_HEIGHT / 2);
         this._light        = new Light([...LightLaneTuning.RUNNER_LIGHT_COLOR], this._lightRange, [0, 0, 0]);
         this._deathLight   = null;    // {time, duration} from a death on: the light flares, then dies down
-        this._aura         = null;    // the shield's and the magnet's instances: {shield, magnet}
+        this._ring         = null;    // the magnet's ring
+        this._bonusEnded   = {};      // a bonus type → the presentation time its show ended (its fade after it), or null
         this._runnerLight  = LightLaneTuning.LIGHT_COMPENSATION;   // the runner's render light set last
         this._at           = [0, 0, 0];   // a burst's centre, written in place
     }
@@ -91,7 +91,7 @@ class LightLanePresentation {
         this._runner  = new AnimatedInstance(this._model).bind();
         // Its look kept under the ambient lowered for its own light.
         this._runner.getInstance().setRenderLight(LightLaneTuning.LIGHT_COMPENSATION);
-        this._glowFaces = this._runner.getInstance().getObject().faceList.filter((face) => face.glow);
+        this._lines   = LightLanePresentation._lineGroups(this._model, this._runner.getInstance().getObject());
         const slots   = (Math.ceil((LightLaneTuning.TRACK_BEHIND + LightLaneTuning.TRACK_AHEAD) / LightLaneTuning.TILE_LENGTH) + 1);
         this._rows    = Array.from({length: slots}, () => ({row: null, lit: null, parts: []}));
         this._fog     = LightLanePresentation.instance(this._id(LightLaneModels.FOG));
@@ -104,11 +104,8 @@ class LightLanePresentation {
             ray:   LightLanePresentation.instance(this._id(LightLaneModels.sweepCode(false, 0, LightLanePresentation.LOW))),
         };
         this._sentinel.mark.setRenderDepthBias(LightLaneTuning.FLOOR_DEPTH_BIAS);
-        this._aura = {
-            shield: LightLanePresentation.instance(this._id(LightLaneModels.SHIELD)),
-            magnet: LightLanePresentation.instance(this._id(LightLaneModels.MAGNET_RING)),
-        };
-        this._aura.magnet.setRenderDepthBias(LightLaneTuning.FLOOR_DEPTH_BIAS);
+        this._ring = LightLanePresentation.instance(this._id(LightLaneModels.MAGNET_RING));
+        this._ring.setRenderDepthBias(LightLaneTuning.FLOOR_DEPTH_BIAS);
         this._effects.bind();
         this._buildDisplay();
 
@@ -177,7 +174,10 @@ class LightLanePresentation {
         this._facing[2]    = 0;
         this._stumbleUntil = 0;
         this._time         = 0;
-        this._setFragile(false);
+        for (const type of LightLaneSimulation.BONUSES) {
+            this._bonusEnded[type] = null;
+        }
+        this._paintLines(false);
         this._runnerLight  = LightLaneTuning.LIGHT_COMPENSATION;
         this._runner.getInstance().setRenderLight(this._runnerLight);
         this._clip = null;
@@ -337,7 +337,8 @@ class LightLanePresentation {
         } else if (state === LightLaneSimulation.RUNNING) {
             this._chooseRunningClip(runner, simulation.getSpeed());
         }
-        this._setFragile(runner.isFragile() && ((Math.floor(this._time * LightLaneTuning.FRAGILE_BLINK_HZ * 2) % 2) === 0));
+        this._trackBonusEnds();
+        this._paintLines(runner.isFragile() && ((Math.floor(this._time * LightLaneTuning.FRAGILE_BLINK_HZ * 2) % 2) === 0));
         // Invulnerable after the shield's hit: its light alternates (art § 7).
         const dim   = (simulation.isInvulnerable() && ((Math.floor(this._time * LightLaneTuning.INVULNERABLE_BLINK_HZ * 2) % 2) === 1));
         const light = (LightLaneTuning.LIGHT_COMPENSATION * ((dim) ? LightLaneTuning.INVULNERABLE_DIM : 1));
@@ -386,18 +387,94 @@ class LightLanePresentation {
         this._runner.getPlayer().play(clip, options);
     }
 
-    // The runner's glowing faces in PLAYER_FRAGILE or PLAYER, written in place (art § 7).
-    _setFragile(on) {
-        if (on === this._fragileShown) {
-            return;
+    /**
+     * The runner's glowing faces, written in place, by group (art § 7): all PLAYER_FRAGILE in a fragile blink (a danger
+     * comes first); else a group of a bonus on from PLAYER towards COLOR.BONUS by its show level, PLAYER otherwise.
+     *
+     * @param {boolean} fragile - the fragile blink is lit
+     */
+    _paintLines(fragile) {
+        const color = LightLaneTuning.COLOR;
+        for (const group of this._lines) {
+            const level = (((fragile) || (group.bonus === null)) ? 0 : Math.max(0, this._showLevel(group.bonus)));
+            const shown = ((fragile) ? LightLanePresentation.FRAGILE_LEVEL : level);
+            if (shown === group.shown) {
+                continue;
+            }
+            group.shown = shown;
+            const from  = ((fragile) ? color.PLAYER_FRAGILE : color.PLAYER);
+            const to    = ((fragile) ? color.PLAYER_FRAGILE : color.BONUS);
+            for (const face of group.faces) {
+                for (let i = 0; i < 3; i++) {
+                    face.color[i] = (from[i] + ((to[i] - from[i]) * level));
+                }
+            }
         }
-        this._fragileShown = on;
-        const rgb = ((on) ? LightLaneTuning.COLOR.PLAYER_FRAGILE : LightLaneTuning.COLOR.PLAYER);
-        for (const face of this._glowFaces) {
-            face.color[0] = rgb[0];
-            face.color[1] = rgb[1];
-            face.color[2] = rgb[2];
+    }
+
+    /**
+     * The runner's glowing faces by group: the material of each (the model's `extras.group`, user request: a bonus turns
+     * a part of the body green), read in the faces' order (one face a triangle, two for a material drawn both sides).
+     *
+     * @param {AnimatedModel} model
+     * @param {Object3d}      object - the runner instance's own
+     * @returns {{bonus: (string|null), faces: Face[], shown: (number|null)}[]}
+     */
+    static _lineGroups(model, object) {
+        const materials = model.getMaterials();
+        const byName    = new Map();
+        let k           = 0;
+        for (const face of model.getMesh().getFaces()) {
+            const material = materials[face.material];
+            const extras   = (material.extras ?? {});
+            const count    = ((material.doubleSided) ? 2 : 1);
+            for (let n = 0; n < count; n++, k++) {
+                if (extras.glow !== true) {
+                    continue;
+                }
+                const name = (extras.group ?? LightLanePresentation.NO_GROUP);
+                if (!byName.has(name)) {
+                    byName.set(name, {bonus: (LightLaneTuning.BONUS_LINE_GROUPS[name] ?? null), faces: [], shown: null});
+                }
+                byName.get(name).faces.push(object.faceList[k]);
+            }
         }
+
+        return [...byName.values()];
+    }
+
+    // A bonus's end seen: the time its show fades out from (picked up again, it shows again).
+    _trackBonusEnds() {
+        for (const type of LightLaneSimulation.BONUSES) {
+            const on = this._simulation.isBonusOn(type);
+            if (on) {
+                this._bonusEnded[type] = LightLanePresentation.SHOWN;
+            } else if (this._bonusEnded[type] === LightLanePresentation.SHOWN) {
+                this._bonusEnded[type] = this._time;
+            }
+        }
+    }
+
+    /**
+     * How much a bonus shows on the runner (user requests): fading in over its first BONUS_SHOW_FADE seconds, blinking
+     * over its last BONUS_SHOW_BLINK_FROM seconds, fading out over the BONUS_SHOW_FADE seconds after its end.
+     *
+     * @param {string} type - a BONUS_TYPES key
+     * @returns {number} 0 → 1 (0: not shown), or −1 in a blink's dark half
+     */
+    _showLevel(type) {
+        const fade = LightLaneTuning.BONUS_SHOW_FADE;
+        if (!this._simulation.isBonusOn(type)) {
+            const ended = this._bonusEnded[type];
+            return (((ended === null) || (ended === LightLanePresentation.SHOWN)) ? 0 : Math.max(0, (1 - ((this._time - ended) / fade))));
+        }
+        const left    = this._simulation.getBonusLeft(type);
+        const elapsed = (LightLaneTuning.BONUS_TIME[type] - left);
+        if ((left <= LightLaneTuning.BONUS_SHOW_BLINK_FROM) && ((Math.floor(left * LightLaneTuning.BONUS_SHOW_BLINK_HZ * 2) % 2) === 1)) {
+            return -1;
+        }
+
+        return Math.min(1, (elapsed / fade));
     }
 
     // --- Drawing ---
@@ -807,18 +884,16 @@ class LightLanePresentation {
         this._engine.drawInstance(views.ray);
     }
 
-    // The shield around the runner while it is on, the magnet's ring under it while the magnet is (art § 5.2).
+    // The magnet's ring under the runner while the magnet shows (art § 5.2): by its level (fades, blink).
     _drawAura(runner) {
         const simulation = this._simulation;
-        if (simulation.isBonusOn(LightLaneSimulation.SHIELD)) {
-            const at = this._runnerCentre(runner);
-            this._aura.shield.placeAt(at[0], at[1], at[2]);
-            this._engine.drawInstance(this._aura.shield);
+        const level      = this._showLevel(LightLaneSimulation.MAGNET);
+        if (level <= 0) {
+            return;
         }
-        if (simulation.isBonusOn(LightLaneSimulation.MAGNET)) {
-            this._aura.magnet.placeAt(runner.getX(), -LightLaneTuning.TILE_THICKNESS, simulation.getZ());
-            this._engine.drawInstance(this._aura.magnet);
-        }
+        this._ring.setRenderLight(level);
+        this._ring.placeAt(runner.getX(), -LightLaneTuning.TILE_THICKNESS, simulation.getZ());
+        this._engine.drawInstance(this._ring);
     }
 
     // A coin or a bonus spins and bobs (art § 5.2), drawn from its centre down by `halfHeight`; picked up, it rises and
@@ -958,6 +1033,11 @@ LightLanePresentation.CLIP_FLIGHT     = 'flight';
 LightLanePresentation.SHARD_PLAYER    = 'Player';
 LightLanePresentation.SHARD_DANGER    = 'Danger';
 LightLanePresentation.SHARD_AID       = 'Aid';
+// The runner's lines in no group (its thighs, its feet), and the level a fragile blink stands for in a group's memory.
+LightLanePresentation.NO_GROUP        = 'none';
+LightLanePresentation.FRAGILE_LEVEL   = -2;
+// A bonus's show under way (no end time yet).
+LightLanePresentation.SHOWN           = -1;
 // Rotation about z that leans the runner towards a move to the right (Instance.setRotation's sign).
 LightLanePresentation.LEAN_SIGN       = -1;
 // The sides of a lane: left, right.

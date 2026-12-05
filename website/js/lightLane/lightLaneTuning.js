@@ -526,6 +526,9 @@ LightLaneTuning.BONUS_EVERY       = Object.freeze([
 LightLaneTuning.BONUS_TYPES  = Object.freeze({double: 25, magnet: 25, shield: 20, boots: 15, flight: 15});
 // Their centre's height; how long each lasts once picked up, s (the shield: until its first hit, that long at most).
 LightLaneTuning.BONUS_HEIGHT = 0.9;
+// The test mode's `bonus:<type>`: a bonus every BONUS_TEST_EVERY seconds of run, the first that long after the start
+// (user request: no waiting to check one).
+LightLaneTuning.BONUS_TEST_EVERY = 10;
 LightLaneTuning.BONUS_TIME   = Object.freeze({double: 10, magnet: 10, shield: 15, boots: 10, flight: 6.0});
 // Magnet: a coin within MAGNET_ACROSS across and 0 < dz ≤ MAGNET_AHEAD flies to the runner's centre at MAGNET_SPEED
 // relative, picked up on contact.
@@ -553,15 +556,21 @@ LightLaneTuning.FLIGHT_COIN_FROM    = 1.0;
 LightLaneTuning.FLIGHT_LANDING      = Object.freeze([4.6, 6.6]);
 LightLaneTuning.FLIGHT_ENEMY_MARGIN = 50;
 // Drawn (art § 5.2): a hexagonal prism BONUS_SIZE [across and high, deep] standing (1.2 times the first size, user
-// request), its pictogram in COLOR.BONUS lines; the shield around the runner an icosahedron of SHIELD_RADIUS,
-// SHIELD_ALPHA; the magnet's ring on the floor, MAGNET_RING_RADIUS, MAGNET_RING_SEGMENTS. While invulnerable, the runner's light alternates 1 / INVULNERABLE_DIM at INVULNERABLE_BLINK_HZ.
+// request), its pictogram in COLOR.BONUS lines; the magnet's ring on the floor, MAGNET_RING_RADIUS (0.8 times the first
+// size, in COLOR.BONUS: user request), MAGNET_RING_SEGMENTS. While invulnerable, the runner's light alternates 1 / INVULNERABLE_DIM at INVULNERABLE_BLINK_HZ.
 LightLaneTuning.BONUS_SIZE            = Object.freeze([0.72, 0.24]);
-LightLaneTuning.SHIELD_RADIUS         = 1.1;
-LightLaneTuning.SHIELD_ALPHA          = 0.15;
-LightLaneTuning.MAGNET_RING_RADIUS    = 0.7;
+LightLaneTuning.MAGNET_RING_RADIUS    = 0.56;
 LightLaneTuning.MAGNET_RING_SEGMENTS  = 12;
 LightLaneTuning.INVULNERABLE_DIM      = 0.4;
 LightLaneTuning.INVULNERABLE_BLINK_HZ = 10;
+// What shows a bonus on the runner (user requests): the magnet's ring, the runner's lines turned COLOR.BONUS (its arms
+// for the double score, its shins for the boots, its torso, hips and head for the shield). It fades in over its first
+// BONUS_SHOW_FADE seconds, blinks at BONUS_SHOW_BLINK_HZ over its last BONUS_SHOW_BLINK_FROM seconds, then fades out
+// over the BONUS_SHOW_FADE seconds after its end.
+LightLaneTuning.BONUS_SHOW_FADE       = 1;
+LightLaneTuning.BONUS_SHOW_BLINK_FROM = 3;
+LightLaneTuning.BONUS_SHOW_BLINK_HZ   = 4;
+LightLaneTuning.BONUS_LINE_GROUPS     = Object.freeze({arms: 'double', shins: 'boots', torso: 'shield', hips: 'shield', head: 'shield'});
 
 // --- Scenery zones (generation § 7.3; drawn from plan step 13) ---
 LightLaneTuning.ZONE_LENGTH = 800;

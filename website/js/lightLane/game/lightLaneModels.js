@@ -80,11 +80,10 @@ class LightLaneModels {
             }
         }
         LightLaneModels._load(LightLaneModels.COIN, LightLaneModels._coin());
-        // The bonuses (gameplay § 11.2), the shield around the runner, the magnet's ring under it.
+        // The bonuses (gameplay § 11.2), the magnet's ring under the runner.
         for (const type of Object.keys(LightLaneModels.BONUS_ICONS)) {
             LightLaneModels._load(LightLaneModels.bonusCode(type), LightLaneModels._bonus(LightLaneModels.BONUS_ICONS[type]));
         }
-        LightLaneModels._load(LightLaneModels.SHIELD, LightLaneModels._shield());
         LightLaneModels._load(LightLaneModels.MAGNET_RING, LightLaneModels._magnetRing());
         for (const [name, rgb] of Object.entries(LightLaneModels.SHARD_COLORS)) {
             LightLaneModels._load(LightLaneModels.SHARD + name, LightLaneModels._shard(color[rgb]));
@@ -1064,25 +1063,7 @@ class LightLaneModels {
         b.facing([[(p[0] + nx), (p[1] + ny), p[2]], [(q[0] + nx), (q[1] + ny), q[2]], [(q[0] - nx), (q[1] - ny), q[2]], [(p[0] - nx), (p[1] - ny), p[2]]], inside, rgb, true);
     }
 
-    // The shield around the runner (art § 5.2): an icosahedron of SHIELD_RADIUS, AID see-through and additive, without
-    // glow (the bloom's halo made a white blob that hid the runner); its centre at the origin.
-    static _shield() {
-        const t      = ((1 + Math.sqrt(5)) / 2);
-        const scale  = (LightLaneTuning.SHIELD_RADIUS / Math.hypot(1, t));
-        const p      = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]]
-            .map(([x, y, z]) => [(x * scale), (y * scale), (z * scale)]);
-        const faces  = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
-            [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
-        const color  = [...LightLaneTuning.COLOR.AID, LightLaneTuning.SHIELD_ALPHA];
-        const b      = new LightLaneObjectBuilder();
-        for (const [i, j, k] of faces) {
-            b.facing([p[i], p[j], p[k]], [0, 0, 0], color, false, true);
-        }
-
-        return b.data();
-    }
-
-    // The magnet's ring on the floor under the runner (art § 5.2): MAGNET_RING_SEGMENTS flat AID strips around
+    // The magnet's ring on the floor under the runner (art § 5.2): MAGNET_RING_SEGMENTS flat COLOR.BONUS strips around
     // MAGNET_RING_RADIUS, FLOOR_LIFT over the tile's top (placed as the floor marks).
     static _magnetRing() {
         const radius = LightLaneTuning.MAGNET_RING_RADIUS;
@@ -1092,7 +1073,7 @@ class LightLaneModels {
         const b      = new LightLaneObjectBuilder();
         const at     = (k, r) => [(r * Math.cos(2 * Math.PI * k / count)), y, (r * Math.sin(2 * Math.PI * k / count))];
         for (let k = 0; k < count; k++) {
-            b.facing([at(k, (radius - half)), at(k, (radius + half)), at((k + 1), (radius + half)), at((k + 1), (radius - half))], [0, (y - 1), 0], LightLaneTuning.COLOR.AID, true);
+            b.facing([at(k, (radius - half)), at(k, (radius + half)), at((k + 1), (radius + half)), at((k + 1), (radius - half))], [0, (y - 1), 0], LightLaneTuning.COLOR.BONUS, true);
         }
 
         return b.data();
@@ -1177,7 +1158,8 @@ LightLaneModels.SWEEP_LINE = 'sweepWarnLine';
 // The low sweep (SWEEP_DRAWN key): the line on the way through is its top one; the high one's, its bottom one.
 LightLaneModels.SWEEP_LOW  = 'low';
 // The bonuses: their objects' prefix, their pictograms as polylines around the hexagon's centre (art § 5.2: ×2, the
-// U of a magnet, a hexagon, a double chevron up, a winged arrow), m; the strips' width and their lift off the faces.
+// U of a magnet, a shield's outline, a double chevron up, a winged arrow), m; the strips' width and their lift off the
+// faces.
 LightLaneModels.BONUS       = 'bonus';
 LightLaneModels.BONUS_STRIP = 0.06;
 LightLaneModels.BONUS_LIFT  = 0.005;
@@ -1186,11 +1168,10 @@ LightLaneModels.BONUS_ICON_SIZE = 0.60;
 LightLaneModels.BONUS_ICONS = Object.freeze({
     double: [[[-0.15, 0.07], [-0.03, -0.07]], [[-0.15, -0.07], [-0.03, 0.07]], [[0.02, 0.09], [0.14, 0.09], [0.14, 0.01], [0.02, -0.09], [0.14, -0.09]]],
     magnet: [[[-0.1, 0.12], [-0.1, -0.05], [-0.05, -0.11], [0.05, -0.11], [0.1, -0.05], [0.1, 0.12]]],
-    shield: [[[0, 0.13], [0.113, 0.065], [0.113, -0.065], [0, -0.13], [-0.113, -0.065], [-0.113, 0.065], [0, 0.13]]],
+    shield: [[[-0.11, 0.11], [0, 0.13], [0.11, 0.11], [0.11, -0.01], [0.07, -0.08], [0, -0.14], [-0.07, -0.08], [-0.11, -0.01], [-0.11, 0.11]]],
     boots:  [[[-0.12, 0.0], [0, 0.11], [0.12, 0.0]], [[-0.12, -0.11], [0, 0.0], [0.12, -0.11]]],
     flight: [[[0, -0.13], [0, 0.13]], [[-0.07, 0.06], [0, 0.13], [0.07, 0.06]], [[-0.15, -0.01], [0, -0.07], [0.15, -0.01]]],
 });
-LightLaneModels.SHIELD      = 'shield';
 LightLaneModels.MAGNET_RING = 'magnetRing';
 LightLaneModels.SWEEP_LANES = Object.freeze(['3', '5']);
 // The enemies' shell: the roundness of its sections (1 an ellipse, lower squarer); a section's faces in order from its

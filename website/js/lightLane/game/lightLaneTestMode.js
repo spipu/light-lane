@@ -127,7 +127,8 @@ class LightLaneTestMode {
     }
 
     /**
-     * @returns {string|null} the type of every bonus drawn (where a flight cannot be flown: drawn among the others), or null
+     * @returns {string|null} the type of every bonus drawn (where a flight cannot be flown: drawn among the others), one
+     *          every BONUS_TEST_EVERY seconds, or null
      */
     getBonus() {
         return this._bonus;

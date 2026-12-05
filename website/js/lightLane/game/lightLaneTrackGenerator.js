@@ -86,6 +86,9 @@ class LightLaneTrackGenerator {
         this._zones.length  = 0;
         this._lastBonus     = null;
         this._planEvents();
+        if (this._bonusType !== null) {
+            this._nextBonusZ = (start + this._bonusStep(0));
+        }
 
         return this;
     }
@@ -422,7 +425,12 @@ class LightLaneTrackGenerator {
         return encounter;
     }
 
+    // The distance to the next bonus (§ 7.1); the test mode's bonus type: BONUS_TEST_EVERY seconds of run.
     _bonusStep(tier) {
+        if (this._bonusType !== null) {
+            const speed = (((this._fixedSpeed !== null) && (this._fixedSpeed > 0)) ? this._fixedSpeed : this._speedAt(this._nextRowZ));
+            return (LightLaneTuning.BONUS_TEST_EVERY * speed);
+        }
         let range = LightLaneTuning.BONUS_EVERY[0];
         for (const every of LightLaneTuning.BONUS_EVERY) {
             if (tier >= every.from) {
