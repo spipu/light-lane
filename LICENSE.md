@@ -1,7 +1,7 @@
 The MIT License (MIT)
 =====================
 
-Copyright © 2024 Laurent Minguet
+Copyright © 2026 Laurent Minguet
 
 Permission is hereby granted, free of charge, to any person
 obtaining a copy of this software and associated documentation
@@ -23,16 +23,11 @@ HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
 WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
+
 Third-party exceptions
 ----------------------
 
 The following files are **not** covered by the MIT license above:
 
-- `website/lib/libadlmidi/`: the libADLMIDI-JS music synthesizer, licensed
-  under the **GNU Lesser General Public License v3**. See its `LICENSE.md` and
-  `README.md` for the full license text and the modifications.
-- `website/lib/zxing-wasm/`: the zxing-wasm QR code library, under the MIT,
-  Apache-2.0 and BSD-3-Clause licenses of its components. See its `LICENSE.md`.
-- The motion capture in `website/assets/models/character.bin` comes from the
-  CMU Graphics Lab Motion Capture Database (http://mocap.cs.cmu.edu), created
-  with funding from NSF EIA-0196217, free to use with this credit.
+- `website/lib/oswald/`: the Oswald font, licensed under the **SIL Open Font
+  License 1.1**. See its `LICENSE.md` and `README.md`.

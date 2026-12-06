@@ -566,6 +566,12 @@ class LightLaneTranslations {
                 it: 'Di Spipu. Motore: Spipu3D (github.com/spipu/3d-engine).',
                 es: 'Por Spipu. Motor: Spipu3D (github.com/spipu/3d-engine).'
             },
+            'help.about.source': {
+                fr: 'Code source du projet :',
+                en: 'Project source code:',
+                it: 'Codice sorgente del progetto:',
+                es: 'Código fuente del proyecto:'
+            },
             'help.about.font': {
                 fr: 'Police : Oswald (SIL Open Font License).',
                 en: 'Font: Oswald (SIL Open Font License).',

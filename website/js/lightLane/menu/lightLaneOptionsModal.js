@@ -104,7 +104,9 @@ class LightLaneOptionsModal extends AppMenuSettingsModal {
         this._addHeading(appTranslator.get('help.play'));
         this._addLines(LightLaneOptionsModal.HELP_LINES);
         this._addHeading(appTranslator.get('help.about'));
-        this._addLines(['help.about.what', 'help.about.author', 'help.about.font', 'help.about.mocap']);
+        this._addLines(['help.about.what', 'help.about.author', 'help.about.source']);
+        this._addExternalLink(LightLaneOptionsModal.SOURCE);
+        this._addLines(['help.about.font', 'help.about.mocap']);
         this._addLines(['help.about.copyright'], {year: new Date().getFullYear()});
     }
 
@@ -121,6 +123,7 @@ class LightLaneOptionsModal extends AppMenuSettingsModal {
 }
 
 LightLaneOptionsModal.DEVICE_REFRESH_MS = 500;
+LightLaneOptionsModal.SOURCE            = 'https://github.com/spipu/light-lane';
 LightLaneOptionsModal.HELP_LINES        = Object.freeze(['help.goal', 'help.controls', 'help.colors', 'help.obstacles', 'help.hits', 'help.powerups', 'help.sentinel', 'help.score', 'help.pauseKey', 'help.performance']);
 // Settings key prefix of each device; the touch controls have no setting of their own.
 LightLaneOptionsModal.SETTING_PREFIXES  = Object.freeze({[LightLaneSettings.DEVICE_KEYBOARD]: 'keyboard.', [LightLaneSettings.DEVICE_GAMEPAD]: 'pad.', [LightLaneSettings.DEVICE_VIRTUAL_PAD]: null});
