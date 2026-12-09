@@ -11,7 +11,7 @@ Built on the Spipu3D engine and the PWA core of [3d-engine](https://github.com/s
 ## Description
 
 - **Run** — the track never ends and gets faster and harder, tier after tier; a run lasts until the runner dies.
-- **Moves** — left and right change lane, up jumps, down slides (in the air: drops at once); on a touch screen, swipe in the same directions; keyboard and gamepad too. Escape, Start or the pause button pauses the run.
+- **Moves** — left and right change lane, up jumps, down slides (in the air: drops at once); on a touch screen, swipe in the same directions; keyboard and gamepad too. Escape, Options (button 9) on the gamepad or the pause button pauses the run.
 - **Colours** — cyan helps, amber warns, orange trips, red is fatal.
 - **Obstacles** — jump the hurdles, slide under the gates, change lane in front of the blocks, jump over the gaps; outer lanes that turn red end in the void.
 - **Hits** — head-on ends the run; from the side the runner stumbles, and a second stumble within 5 seconds ends it.
