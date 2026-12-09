@@ -4,7 +4,7 @@ An endless neon lane runner in the browser, by Spipu: run as far as you can on a
 
 **Play it: [light-lane.spipu.net](https://light-lane.spipu.net/)**
 
-![The main menu](doc/menu.jpg)
+![The main menu](doc/screenshot-menu.jpg)
 
 Built on the Spipu3D engine and the PWA core of [3d-engine](https://github.com/spipu/3d-engine), copied as they are.
 
@@ -17,15 +17,15 @@ Built on the Spipu3D engine and the PWA core of [3d-engine](https://github.com/s
 - **Hits** — head-on ends the run; from the side the runner stumbles, and a second stumble within 5 seconds ends it.
 - **Motorbikes** — they come down the lanes, some switching lane; further on they leave a deadly light trail.
 
-![A run: a motorbike leaving its light trail, a hurdle and a gate](doc/run.jpg)
+![A run: a motorbike leaving its light trail, a hurdle and a gate](doc/screenshot-run.jpg)
 
 - **The Sentinel** — a flying arch that passes now and then and attacks: a red strike on the runner's lane (change lane), or an orange sweep across the lanes (jump a low one, slide under a high one); more attacks the further you go.
 
-![The Sentinel and a high sweep to slide under](doc/sentinel.jpg)
+![The Sentinel and a high sweep to slide under](doc/screenshot-sentinel.jpg)
 
 - **Coins and power-ups** — coins add to the score and to a total kept across the runs; power-ups last a few seconds and stack: double score (coins count twice), magnet, shield (one hit taken), jump boots, flight.
 
-![The magnet on: its green ring under the runner and its gauge](doc/power-up.jpg)
+![The magnet on: its green ring under the runner and its gauge](doc/screenshot-power-up.jpg)
 
 - **Scores** — one point per metre, five per coin; the 10 best runs are kept, and a gallery unlocks what the runs have passed.
 - **Continue** — a run paused, or left when the app is closed, is kept: the main menu offers to take it up again where it stopped, after a 3, 2, 1.
